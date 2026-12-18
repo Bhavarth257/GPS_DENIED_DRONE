@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Indoor VLA drone: simulation
 
 Problems we hit and how we solved them: `issues_faced.md`.
@@ -37,3 +38,6 @@ FAST-LIO2 (LiDAR + motion sensor) is built in `ws/`. It is tested on recorded fl
 | correct the height with the floor manager and score again | `python3 floor_manager.py val_04 runs/val_04_lio.csv; python3 eval_lio.py val_04 runs/val_04_fm_lio.csv` |
 | score with a picture | `python3 eval_lio.py val_04 runs/val_04_lio.csv runs/val_04.png` |
 Settings: `fastlio_x500.yaml`. `ws/src/livox_ros_driver2` holds only two message types FAST-LIO2 needs to compile.
+=======
+# GPS_DENIED_DRONE
+>>>>>>> 8c2503ed06fa8325e2b1a9c5477a79fd067a777c
