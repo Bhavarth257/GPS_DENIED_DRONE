@@ -1,0 +1,10 @@
+[INFO] [1797594010.401201556] [laser_mapping]: p_pre->lidar_type 2
+Multi thread started 
+~~~~/home/bhavarth/indoor_drone/ws/src/FAST_LIO/ file opened
+[INFO] [1797594010.408430723] [laser_mapping]: Node init finished.
+IMU Initial Done
+[WARN] [1797594014.058060587] [laser_mapping]: No point, skip this scan!
+
+[INFO] [1797594014.151632266] [laser_mapping]: Initialize the map kdtree
+[INFO] [1797594754.889029705] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+Rebuild thread terminated normally

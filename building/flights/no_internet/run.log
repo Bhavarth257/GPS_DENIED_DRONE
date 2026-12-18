@@ -1,0 +1,32 @@
+drawn: ['test_00', 'test_02', 'train_03', 'train_07', 'train_17', 'train_19', 'train_20', 'train_21', 'train_26', 'val_04']
+23:55 test_00 try 1
+00:23 {'name': 'test_00', 'ok': True, 'doors': 71, 'doors_total': 71, 'stairs_total': 8, 'smallest_gap_m': 0.051, 'flight_s': 1297, 'real_time_factor': 0.78, 'landed': True, 'error': None, 'where': None}
+00:24 test_02 try 1
+00:44 {'name': 'test_02', 'ok': True, 'doors': 43, 'doors_total': 43, 'stairs_total': 8, 'smallest_gap_m': 0.025, 'flight_s': 910, 'real_time_factor': 0.77, 'landed': True, 'error': None, 'where': None}
+00:44 train_03 try 1
+01:09 {'name': 'train_03', 'ok': True, 'doors': 59, 'doors_total': 59, 'stairs_total': 8, 'smallest_gap_m': 0.066, 'flight_s': 1116, 'real_time_factor': 0.79, 'landed': True, 'error': None, 'where': None}
+01:09 train_07 try 1
+01:26 {'name': 'train_07', 'ok': True, 'doors': 31, 'doors_total': 31, 'stairs_total': 4, 'smallest_gap_m': 0.083, 'flight_s': 779, 'real_time_factor': 0.82, 'landed': True, 'error': None, 'where': None}
+01:26 train_17 try 1
+01:44 {'name': 'train_17', 'ok': True, 'doors': 48, 'doors_total': 48, 'stairs_total': 4, 'smallest_gap_m': 0.05, 'flight_s': 1090, 'real_time_factor': 1.02, 'landed': True, 'error': None, 'where': None}
+01:48 train_19 try 1
+01:49 {'name': 'train_19', 'ok': False, 'doors': None, 'doors_total': None, 'stairs_total': None, 'smallest_gap_m': None, 'flight_s': None, 'real_time_factor': None, 'landed': None, 'error': 'no result', 'where': None}
+01:53 train_19 try 2
+01:54 {'name': 'train_19', 'ok': False, 'doors': None, 'doors_total': None, 'stairs_total': None, 'smallest_gap_m': None, 'flight_s': None, 'real_time_factor': None, 'landed': None, 'error': 'no result', 'where': None}
+01:57 train_20 try 1
+01:59 {'name': 'train_20', 'ok': False, 'doors': None, 'doors_total': None, 'stairs_total': None, 'smallest_gap_m': None, 'flight_s': None, 'real_time_factor': None, 'landed': None, 'error': 'no result', 'where': None}
+02:02 train_20 try 2
+02:04 {'name': 'train_20', 'ok': False, 'doors': None, 'doors_total': None, 'stairs_total': None, 'smallest_gap_m': None, 'flight_s': None, 'real_time_factor': None, 'landed': None, 'error': 'no result', 'where': None}
+02:07 train_21 try 1
+02:09 {'name': 'train_21', 'ok': False, 'doors': None, 'doors_total': None, 'stairs_total': None, 'smallest_gap_m': None, 'flight_s': None, 'real_time_factor': None, 'landed': None, 'error': 'no result', 'where': None}
+02:12 train_21 try 2
+02:13 {'name': 'train_21', 'ok': False, 'doors': None, 'doors_total': None, 'stairs_total': None, 'smallest_gap_m': None, 'flight_s': None, 'real_time_factor': None, 'landed': None, 'error': 'no result', 'where': None}
+02:17 train_26 try 1
+02:18 {'name': 'train_26', 'ok': False, 'doors': None, 'doors_total': None, 'stairs_total': None, 'smallest_gap_m': None, 'flight_s': None, 'real_time_factor': None, 'landed': None, 'error': 'no result', 'where': None}
+02:22 train_26 try 2
+02:23 {'name': 'train_26', 'ok': False, 'doors': None, 'doors_total': None, 'stairs_total': None, 'smallest_gap_m': None, 'flight_s': None, 'real_time_factor': None, 'landed': None, 'error': 'no result', 'where': None}
+02:26 val_04 try 1
+02:28 {'name': 'val_04', 'ok': False, 'doors': None, 'doors_total': None, 'stairs_total': None, 'smallest_gap_m': None, 'flight_s': None, 'real_time_factor': None, 'landed': None, 'error': 'no result', 'where': None}
+02:31 val_04 try 2
+02:33 {'name': 'val_04', 'ok': False, 'doors': None, 'doors_total': None, 'stairs_total': None, 'smallest_gap_m': None, 'flight_s': None, 'real_time_factor': None, 'landed': None, 'error': 'no result', 'where': None}
+PHASE 2 EXIT CHECK: 5 of 10 buildings passed

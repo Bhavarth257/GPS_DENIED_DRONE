@@ -1,0 +1,2 @@
+train_26 {'steps': 181, 'metres': 424, 'minutes': 10.0, 'clearance': 0.45}
+FAILED: no true position from the simulator

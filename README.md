@@ -1,0 +1,39 @@
+# Indoor VLA drone: simulation
+
+Problems we hit and how we solved them: `issues_faced.md`.
+
+Everything runs on this laptop inside this folder. Isaac Sim 5.1 + Pegasus + PX4 v1.14.3 + ROS 2 Humble (Ubuntu 22.04).
+
+## Phase 1: the drone (`phase1/`)
+| I want to... | Command (run inside `phase1/`) |
+|---|---|
+| open the simulator with the drone | `./start.sh x500` |
+| ...with all sensors, in the two-floor test building | `./start.sh x500 --sensors --building ../building/worlds/phase1_test.json` |
+| stop it | close the window, or `./stop.sh` |
+| run the Phase 1 exit check (simulator open as in row 2) | `source /opt/ros/humble/setup.bash; python3 check_exit.py` |
+| check the sensors while the drone stands in the small test room | `./start.sh x500 --sensors --world room`, then `python3 check_sensors.py` |
+
+## Phase 2: the buildings (`building/`)
+| I want to... | Command (run inside `building/`) |
+|---|---|
+| see the floor plans | open `worlds/train_00.png` and so on; list with numbers: `worlds/index.csv` |
+| fly any building | `../phase1/start.sh x500 --building $PWD/worlds/train_02.json`, then `python3 fly_building.py worlds/train_02.json` |
+| make all 55 buildings again (same result every time) | `python3 generate.py` |
+| repeat the ten-building exit check (about 3.5 hours) | `python3 fly_ten.py --again` |
+| see where the radio works | `python3 comms.py worlds/train_02.json map.png` |
+| run the radio link | `source /opt/ros/humble/setup.bash; python3 link_model.py worlds/train_02.json` |
+
+Files: `layout.py` decides the rooms, furniture and people and checks the rules. `make_usd.py` turns that into a 3D scene. `route.py` plans a flight through every door.
+`comms.yaml` holds every radio number, `dataset.yaml` the 40/5/10 split. **Do not change `dataset.yaml` or `layout.py` once training has started.**
+
+`worlds/phase1_test.json` is the tested hand-made building. Keep the file: newer versions of `layout.py` would place its people differently.
+
+## Phase 3: the drone finds its own position (`phase3/`, started)
+FAST-LIO2 (LiDAR + motion sensor) is built in `ws/`. It is tested on recorded flights, so one flight can be replayed many times.
+| I want to... | Command (run inside `phase3/`) |
+|---|---|
+| record a five-floor flight with all sensors (visible, about 25 min) | `./record_flight.sh val_04` |
+| run FAST-LIO2 on it and score it against the true position | `./run_lio.sh val_04 2.0` (2 = twice real speed) |
+| correct the height with the floor manager and score again | `python3 floor_manager.py val_04 runs/val_04_lio.csv; python3 eval_lio.py val_04 runs/val_04_fm_lio.csv` |
+| score with a picture | `python3 eval_lio.py val_04 runs/val_04_lio.csv runs/val_04.png` |
+Settings: `fastlio_x500.yaml`. `ws/src/livox_ros_driver2` holds only two message types FAST-LIO2 needs to compile.

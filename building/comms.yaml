@@ -1,0 +1,31 @@
+# Radio link between the drone and the ground station antenna outside the entry. Every constant of the link model is here.
+radio:
+  send_power_dbm: 20          # 100 mW, normal for 2.4 GHz Wi-Fi
+  antenna_gain_dbi: 4         # both antennas together
+  loss_at_1m_db: 40.0         # free space, 2.4 GHz
+  distance_exponent: 2.0      # free space; walls are counted separately
+  noise_dbm: -95              # 20 MHz channel and a normal receiver
+walls:                        # loss each time the straight line drone -> antenna goes through one (COST 231 multi-wall values)
+  wall_db: 6.9
+  outer_wall_db: 12.0
+  glass_db: 2.0
+  floor_db: 18.3
+  stair_db: 10.0
+link:
+  bandwidth_mhz: 20
+  efficiency: 0.5             # share of the theoretical (Shannon) speed that is really reached
+  max_mbps: 40
+  half_loss_snr_db: 6.0       # half of the packets are lost at this signal-to-noise ratio
+  loss_slope_db: 1.5
+  quality_zero_snr_db: 3.0    # quality 0 ... 1 runs between these two ratios
+  quality_full_snr_db: 30.0
+  lost_below_quality: 0.10    # link counts as LOST after being below this for lost_after_s
+  lost_after_s: 2.0
+  back_above_quality: 0.15    # and as back after being above this for back_after_s
+  back_after_s: 1.0
+packet_bytes: 1400
+queue:                        # sent in this order. resend: repeat lost packets. keep_s: throw away older messages. max_mb: oldest go first when full
+  - {name: person_report, resend: true,  keep_s: .inf, max_mb: 50, type: std_msgs/msg/String,              from: /drone/person_report, to: /gcs/person_report}
+  - {name: status,        resend: false, keep_s: 1.0,  max_mb: 1,  type: nav_msgs/msg/Odometry,            from: /drone/status,        to: /gcs/status}
+  - {name: map_delta,     resend: true,  keep_s: .inf, max_mb: 200, type: sensor_msgs/msg/PointCloud2,     from: /drone/map_delta,     to: /gcs/map_delta}
+  - {name: video,         resend: false, keep_s: 0.5,  max_mb: 4,  type: sensor_msgs/msg/CompressedImage, from: /drone/video,         to: /gcs/video}

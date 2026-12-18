@@ -1,0 +1,7 @@
+floors found: 5; floor visits in order: [-1, 0, 1, 2, 3, 4, 3, 2, 1, 0]
+  floor 0: level -0.27 m, tilt removed +0.15 / +0.02 deg (x / y), 1658 readings
+  floor 1: level +2.96 m, tilt removed +0.09 / +0.34 deg (x / y), 1435 readings
+  floor 2: level +6.12 m, tilt removed -0.62 / +0.83 deg (x / y), 1422 readings
+  floor 3: level +9.27 m, tilt removed -1.36 / +1.31 deg (x / y), 1476 readings
+  floor 4: level +12.44 m, tilt removed -2.06 / +1.61 deg (x / y), 1521 readings
+corrected path: runs/val_03_fm_lio.csv

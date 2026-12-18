@@ -1,0 +1,24 @@
+val_01 {'steps': 174, 'metres': 472, 'minutes': 10.5, 'clearance': 0.45}
+  step 25/173, 128 s flown, speed 0.56x real time
+  step 50/173, 247 s flown, speed 0.57x real time
+  step 75/173, 363 s flown, speed 0.56x real time
+  step 100/173, 487 s flown, speed 0.57x real time
+  step 125/173, 612 s flown, speed 0.57x real time
+  step 150/173, 739 s flown, speed 0.58x real time
+{"name": "val_01", "style": "open", "plan": {"steps": 174, "metres": 472, "minutes": 10.5, "clearance": 0.45}, "doors_total": 33, "stairs_total": 4, "doors": 33, "stairs": ["S0 0-1", "S0 1-2", "S0 2-3", "S0 3-4"], "ok": true, "flight_s": 837, "real_time_factor": 0.58, "landed": true, "smallest_gap_m": 0.083, "touched": false}
+PASS
+
+Files:             val_01_0.db3
+Bag size:          3.8 GiB
+Storage id:        sqlite3
+Duration:          1476.709442988s
+Start:             Dec 18 2026 16:45:27.830029676 (1797592527.830029676)
+End:               Dec 18 2026 17:10:04.539472664 (1797594004.539472664)
+Messages:          522479
+Topic information: Topic: /clock | Type: rosgraph_msgs/msg/Clock | Count: 214130 | Serialization Format: cdr
+                   Topic: /ground_truth/odom | Type: nav_msgs/msg/Odometry | Count: 42826 | Serialization Format: cdr
+                   Topic: /imu/data | Type: sensor_msgs/msg/Imu | Count: 214130 | Serialization Format: cdr
+                   Topic: /lidar/points | Type: sensor_msgs/msg/PointCloud2 | Count: 8566 | Serialization Format: cdr
+                   Topic: /rangefinder/range | Type: sensor_msgs/msg/Range | Count: 42826 | Serialization Format: cdr
+                   Topic: /tf_static | Type: tf2_msgs/msg/TFMessage | Count: 1 | Serialization Format: cdr
+

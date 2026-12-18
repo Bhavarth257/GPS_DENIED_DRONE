@@ -1,0 +1,9 @@
+train_19 {'steps': 154, 'metres': 391, 'minutes': 8.9, 'clearance': 0.45}
+  step 25/153, 132 s flown, speed 0.79x real time
+  step 50/153, 254 s flown, speed 0.77x real time
+  step 75/153, 382 s flown, speed 0.76x real time
+  step 100/153, 501 s flown, speed 0.76x real time
+  step 125/153, 601 s flown, speed 0.77x real time
+  step 150/153, 682 s flown, speed 0.78x real time
+{"name": "train_19", "style": "open", "plan": {"steps": 154, "metres": 391, "minutes": 8.9, "clearance": 0.45}, "doors_total": 26, "stairs_total": 8, "doors": 26, "stairs": ["S0 0-1", "S0 1-2", "S0 2-3", "S0 3-4", "S1 0-1", "S1 1-2", "S1 2-3", "S1 3-4"], "ok": true, "flight_s": 708, "real_time_factor": 0.78, "landed": true, "smallest_gap_m": 0.108, "touched": false}
+PASS

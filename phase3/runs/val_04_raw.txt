@@ -1,0 +1,11 @@
+val_04: 7872 poses over 787 s and 457 m flown (true 788 s)
+floor  time s  ATE m  mean m  worst m  side m  height m  ATE under 0.3 m? (plan's gate)
+    0     185  0.140   0.067    0.572   0.150     0.553  yes
+    1     148  0.282   0.215    0.597   0.152     0.578  yes
+    2     144  0.351   0.294    0.586   0.145     0.568  NO
+    3     181  0.404   0.340    0.671   0.188     0.645  NO
+    4     129  0.513   0.444    0.811   0.217     0.782  NO
+FAIL: a floor is over 0.3 m | worst single moment 0.81 m
+whole flight: mean 0.261 m, worst 0.811 m at t=624 s, end 0.007 m, worst heading error 3.06 deg
+best-fit ATE (papers' number, for comparison): 0.187 m;  drift per 100 m flown: 0.00 m
+largest gap between poses: 0.10 s

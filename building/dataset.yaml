@@ -1,0 +1,5 @@
+# The 55 buildings. Change nothing here once training has started: the split must stay fixed.
+# A building is fully decided by its style and seed.
+train: {count: 40, first_seed: 1000, styles: [corridor, open, mixed]}
+val:   {count: 5,  first_seed: 2000, styles: [corridor, open, mixed]}
+test:  {count: 10, first_seed: 3000, styles: [corridor, open, mixed], unseen: {style: ring, count: 2}}   # "ring" never appears in train or val

@@ -1,0 +1,33 @@
+#!/bin/sh
+#
+# @name X500 in Isaac Sim (Pegasus)
+#
+# @type Quadrotor x
+#
+
+. ${R}etc/init.d/rc.mc_defaults
+
+param set-default CA_AIRFRAME 0
+
+# Motor positions from PX4's x500_base/model.sdf (+-0.174 m)
+param set-default CA_ROTOR_COUNT 4
+param set-default CA_ROTOR0_PX 0.174
+param set-default CA_ROTOR0_PY 0.174
+param set-default CA_ROTOR0_KM 0.05
+param set-default CA_ROTOR1_PX -0.174
+param set-default CA_ROTOR1_PY -0.174
+param set-default CA_ROTOR1_KM 0.05
+param set-default CA_ROTOR2_PX 0.174
+param set-default CA_ROTOR2_PY -0.174
+param set-default CA_ROTOR2_KM -0.05
+param set-default CA_ROTOR3_PX -0.174
+param set-default CA_ROTOR3_PY 0.174
+param set-default CA_ROTOR3_KM -0.05
+
+param set-default PWM_MAIN_FUNC1 101
+param set-default PWM_MAIN_FUNC2 102
+param set-default PWM_MAIN_FUNC3 103
+param set-default PWM_MAIN_FUNC4 104
+
+# 2.064 kg needs about 770 rad/s per motor; Pegasus maps u to 1000*u + 100
+param set-default MPC_THR_HOVER 0.67

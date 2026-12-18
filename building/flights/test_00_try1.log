@@ -1,0 +1,14 @@
+test_00 {'steps': 293, 'metres': 680, 'minutes': 16.2, 'clearance': 0.45}
+  step 25/292, 110 s flown, speed 0.78x real time
+  step 50/292, 230 s flown, speed 0.80x real time
+  step 75/292, 329 s flown, speed 0.79x real time
+  step 100/292, 466 s flown, speed 0.78x real time
+  step 125/292, 557 s flown, speed 0.78x real time
+  step 150/292, 682 s flown, speed 0.77x real time
+  step 175/292, 788 s flown, speed 0.77x real time
+  step 200/292, 899 s flown, speed 0.76x real time
+  step 225/292, 1004 s flown, speed 0.77x real time
+  step 250/292, 1109 s flown, speed 0.77x real time
+  step 275/292, 1205 s flown, speed 0.78x real time
+{"name": "test_00", "style": "corridor", "plan": {"steps": 293, "metres": 680, "minutes": 16.2, "clearance": 0.45}, "doors_total": 71, "stairs_total": 8, "doors": 71, "stairs": ["S0 0-1", "S0 1-2", "S0 2-3", "S0 3-4", "S1 0-1", "S1 1-2", "S1 2-3", "S1 3-4"], "ok": true, "flight_s": 1297, "real_time_factor": 0.78, "landed": true, "smallest_gap_m": 0.051, "touched": false}
+PASS

@@ -1,0 +1,10 @@
+val_04: 7872 poses over 787 s and 457 m flown (true 788 s)
+floor  time s  mean m  worst m  side m  height m  under 0.3 m?
+    0     185   0.050    0.364   0.127     0.343  NO
+    1     148   0.180    0.379   0.135     0.355  NO
+    2     144   0.266    0.519   0.152     0.508  NO
+    3     181   0.311    0.666   0.113     0.658  NO
+    4     129   0.230    0.386   0.133     0.369  NO
+whole flight: mean 0.204 m, worst 0.666 m at t=484 s, end 0.007 m, worst heading error 2.09 deg
+best-fit ATE (papers' number, for comparison): 0.142 m;  drift per 100 m flown: 0.00 m
+largest gap between poses: 0.10 s

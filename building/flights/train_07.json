@@ -1,0 +1,27 @@
+{
+ "name": "train_07",
+ "style": "open",
+ "plan": {
+  "steps": 176,
+  "metres": 413,
+  "minutes": 9.8,
+  "clearance": 0.45
+ },
+ "doors_total": 31,
+ "stairs_total": 4,
+ "doors": 31,
+ "stairs": [
+  "S0 0-1",
+  "S0 1-2",
+  "S0 2-3",
+  "S0 3-4"
+ ],
+ "ok": true,
+ "flight_s": 779,
+ "real_time_factor": 0.82,
+ "landed": true,
+ "smallest_gap_m": 0.083,
+ "touched": false,
+ "px4_messages": [],
+ "try": 1
+}

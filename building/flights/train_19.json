@@ -1,0 +1,31 @@
+{
+ "name": "train_19",
+ "style": "open",
+ "plan": {
+  "steps": 154,
+  "metres": 391,
+  "minutes": 8.9,
+  "clearance": 0.45
+ },
+ "doors_total": 26,
+ "stairs_total": 8,
+ "doors": 26,
+ "stairs": [
+  "S0 0-1",
+  "S0 1-2",
+  "S0 2-3",
+  "S0 3-4",
+  "S1 0-1",
+  "S1 1-2",
+  "S1 2-3",
+  "S1 3-4"
+ ],
+ "ok": true,
+ "flight_s": 708,
+ "real_time_factor": 0.78,
+ "landed": true,
+ "smallest_gap_m": 0.108,
+ "touched": false,
+ "px4_messages": [],
+ "try": 1
+}

@@ -1,0 +1,40 @@
+# FAST-LIO2 settings for the simulated X500 (sensors in phase1/sensors.py). Indoor rooms, so finer grids and a short blind zone.
+/**:
+    ros__parameters:
+        feature_extract_enable: false
+        point_filter_num: 1
+        max_iteration: 4
+        filter_size_surf: 0.1
+        filter_size_map: 0.1
+        cube_side_length: 200.0
+        runtime_pos_log_enable: false
+        map_file_path: "./map.pcd"
+        common:
+            lid_topic: "/lidar/points"
+            imu_topic: "/imu/data"
+            time_sync_en: false
+            time_offset_lidar_to_imu: 0.0
+        preprocess:
+            lidar_type: 2              # Velodyne layout: x y z intensity time ring
+            scan_line: 40
+            scan_rate: 10
+            timestamp_unit: 0          # "time" is seconds since the start of the scan
+            blind: 0.25
+        mapping:
+            acc_cov: 0.1
+            gyr_cov: 0.1
+            b_acc_cov: 0.0001
+            b_gyr_cov: 0.0001
+            fov_degree: 360.0
+            det_range: 40.0
+            extrinsic_est_en: false
+            extrinsic_T: [0.0, 0.0, 0.13]   # LiDAR 13 cm above the IMU (body centre)
+            extrinsic_R: [1., 0., 0., 0., 1., 0., 0., 0., 1.]
+        publish:
+            path_en: true
+            scan_publish_en: true
+            dense_publish_en: false
+            scan_bodyframe_pub_en: false
+        pcd_save:
+            pcd_save_en: false
+            interval: -1

@@ -1,0 +1,20 @@
+# Third-party software (22 GB): versions and our small changes are in sim_patches/README.md
+sim/
+ws/src/FAST_LIO/
+ws/build/
+ws/install/
+ws/log/
+
+# Sensor recordings: 3-4 GB each, made again with phase3/record_flight.sh
+phase3/bags/
+
+# Made by scripts, too big or not ours to share
+# NVIDIA's people models in fixed poses: made by building/make_people.py
+building/people/
+# 3D buildings: building/generate.py makes them from the .json files
+building/worlds/*.usd
+
+# Python and editor clutter
+__pycache__/
+*.pyc
+.vscode/
