@@ -35,6 +35,6 @@ FAST-LIO2 (LiDAR + motion sensor) is built in `ws/`. It is tested on recorded fl
 | record a five-floor flight with all sensors (visible, about 25 min) | `./record_flight.sh val_04` |
 | run FAST-LIO2 on it and score it against the true position | `./run_lio.sh val_04 2.0` (2 = twice real speed) |
 | correct the height with the floor manager and score again | `python3 floor_manager.py val_04 runs/val_04_lio.csv; python3 eval_lio.py val_04 runs/val_04_fm_lio.csv` |
-| the same live, while the drone flies (FAST-LIO2 must be running) | `python3 floor_manager_node.py`; watch with `rviz2 -d live.rviz --ros-args -p use_sim_time:=true` |
+| the same live, with loop closure, while the drone flies (FAST-LIO2 must be running; `--no-loops` turns loop closure off) | `python3 floor_manager_node.py`; watch with `rviz2 -d live.rviz --ros-args -p use_sim_time:=true` |
 | score with a picture | `python3 eval_lio.py val_04 runs/val_04_lio.csv runs/val_04.png` |
 Settings: `fastlio_x500.yaml`. `ws/src/livox_ros_driver2` holds only two message types FAST-LIO2 needs to compile.

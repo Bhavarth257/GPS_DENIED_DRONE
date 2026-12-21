@@ -46,6 +46,14 @@ Visualization Manager:
       Color: 78; 220; 60
       Line Style: Billboards
       Line Width: 0.06
+    - Class: rviz_default_plugins/Path
+      Name: With floor manager and loop closure (blue)
+      Enabled: true
+      Topic:
+        Value: /drone/path_closed
+      Color: 60; 150; 255
+      Line Style: Billboards
+      Line Width: 0.06
   Enabled: true
   Global Options:
     Background Color: 30; 30; 30

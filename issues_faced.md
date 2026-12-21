@@ -199,6 +199,45 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 - **Likely cause, not proven:** the height error on the way down was about 1.0 m here and 0.5 m in the recorded flight. FAST-LIO2 only matches points to map that is close by, so with 1 m of error the old walls and floor may be too far off to lock onto.
 - **Next:** loop closure, to recognise a place seen before and correct the whole path, sideways too.
 
+### 29. Loop closure: fixing the sideways drift
+- **Problem:** the floor manager cannot fix sideways drift (0.46 m in #28).
+- **Approach** (`phase3/loop_closure.py`): keep a LiDAR scan about once per metre. When the drone returns near an old scan on the **same floor**, slide the new scan onto the old ones until the walls line up. Then correct the whole path, not only the last point (a "pose graph"). All floors look alike, so the floor number from the floor manager decides which scans may be compared.
+- **Bug on the way:** the first version made things worse, up to 2 m of error. Straightening a floor's tilt also spun the heading by up to 90 degrees, because "turn this arrow upright" has many answers and the library picked one with a spin. Fixed by using the shortest turn. Lesson: checking every match against the true position showed the fault at once; the final path only said "bad".
+- **Result on the 5 recorded flights:** 720 of 723 matches accepted, all within 4 cm of the truth. With 0.5 m of sideways slip added, to copy the live flight, through the real live node:
+
+  | Building | Worst floor ATE, floor manager only | With loop closure | Landing error sideways |
+  |---|---|---|---|
+  | val_00 | 0.41 m | 0.25 m | 0.49 → 0.01 m |
+  | val_01 | 0.41 m | 0.12 m | 0.51 → 0.01 m |
+  | val_02 | 0.49 m | 0.07 m | 0.51 → 0.02 m |
+  | val_03 | 0.43 m | 0.12 m | 0.50 → 0.01 m |
+  | val_04 | 0.34 m | 0.07 m | 0.49 → 0.01 m |
+
+- **Checked with real FAST-LIO2 running** (first 3 minutes of val_02 and val_04, replayed): 38 of 38 matches accepted, all within 2.5 cm of the truth. An earlier short test showed 0.1-0.3 m, because it compared places up to 6 m apart to save time; the normal limit is 2.5 m.
+- **Without added slip** it changes little (within 0.03 m per floor, slightly better or worse), because FAST-LIO2 had already found its way back in these recordings.
+- **Limits:** it only helps once the drone comes back to a place. If the drift is over 2.5 m by then, it is not found (happened in one of 5 heavy-drift tests, val_03). val_00 keeps 0.2 m of error: FAST-LIO2 slipped along the corridor in the first minute and the whole map has that slip, so old and new scans agree with each other. Live flight: see #31.
+
+### 30. Starting the simulator twice broke the first one
+- **Problem:** `start.sh` was run a second time while the simulator was already open. It said "Another PX4 is already running", and the open simulator could not fly any more ("PX4 Exiting..." in its log).
+- **Cause:** `start.sh` begins by stopping any old PX4 of this project. The second run stopped the PX4 of the open simulator, and only then checked whether something was running.
+- **Solution:** `start.sh` now checks for an open simulator first, and stops with a clear message without touching it.
+
+### 31. Second live flight: loop closure fixes the sideways drift
+- **Test:** 2026-12-21, val_04 again, now with loop closure. The pilot still used the simulator's true position.
+- **Result:** FAST-LIO2 drifted almost exactly as in #28 (1.04 m low and 0.40 m sideways on the ground after landing). With loop closure the sideways error there was 0.08 m. Kept pace: 0.0 s behind for the whole flight.
+
+  | Floor | ATE, FAST-LIO2 alone | + floor manager | + loop closure | Worst sideways error, before → after loop closure |
+  |---|---|---|---|---|
+  | 0 | 0.47 m | 0.19 m | **0.05 m** | 0.48 → 0.18 m |
+  | 1 | 0.47 m | 0.13 m | **0.09 m** | 0.30 → 0.17 m |
+  | 2 | 0.55 m | 0.13 m | **0.08 m** | 0.22 → 0.10 m |
+  | 3 | 0.57 m | 0.10 m | **0.09 m** | 0.18 → 0.11 m |
+  | 4 | 0.71 m | 0.14 m | **0.10 m** | 0.17 → 0.09 m |
+
+  One reading per second, take-off to landing, from `phase3/runs/val_04_live2.log`. **Every floor passes the 0.3 m gate.**
+- **Biggest corrections:** 7 to 9 cm each, on the way down, when the drone came back to floors 3, 2 and 0.
+- **Still open:** one building flown live so far (the other four only from recordings), and the pilot does not use this position yet.
+
 ---
 
 ## Problems found in the plan itself
