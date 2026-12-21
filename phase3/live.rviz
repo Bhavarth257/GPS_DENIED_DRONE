@@ -1,0 +1,69 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 1
+      Plane Cell Count: 60
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Show Names: true
+      Marker Scale: 3
+    - Class: rviz_default_plugins/PointCloud2
+      Name: LiDAR points placed by FAST-LIO2
+      Enabled: true
+      Topic:
+        Value: /cloud_registered
+        Depth: 5
+        Reliability Policy: Best Effort
+      Style: Points
+      Size (Pixels): 2
+      Decay Time: 20
+      Color Transformer: AxisColor
+      Axis: Z
+      Autocompute Value Bounds:
+        Value: true
+    - Class: rviz_default_plugins/Path
+      Name: FAST-LIO2 alone (red)
+      Enabled: true
+      Topic:
+        Value: /path
+      Color: 239; 41; 41
+      Line Style: Billboards
+      Line Width: 0.04
+    - Class: rviz_default_plugins/Path
+      Name: With floor manager (green)
+      Enabled: true
+      Topic:
+        Value: /drone/path
+      Color: 78; 220; 60
+      Line Style: Billboards
+      Line Width: 0.06
+  Enabled: true
+  Global Options:
+    Background Color: 30; 30; 30
+    Fixed Frame: camera_init
+    Frame Rate: 20
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Distance: 40
+      Pitch: 0.7
+      Yaw: 3.9
+      Target Frame: <Fixed Frame>
+Window Geometry:
+  Height: 900
+  Width: 1400

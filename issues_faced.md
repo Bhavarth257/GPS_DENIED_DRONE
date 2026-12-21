@@ -172,6 +172,33 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
   **All 5 validation buildings pass the 0.3 m gate on every floor.** The stair-exit moments of #21 (0.32 m and 0.43 m) are gone.
 - **Careful:** these rules were made while looking at these same buildings. val_01, recorded after the rules were fixed, is the first fair test, and it passed (FAST-LIO2 alone failed it badly). The furniture rule has not been tested over much furniture yet, because the pilot mostly flies corridors.
 
+### 26. The live floor manager would forget rangefinder readings if FAST-LIO2 fell behind
+- **Problem:** the live floor manager only remembered the last 20 s of rangefinder readings. If FAST-LIO2 ever answered later than that, the reading it needed would be gone.
+- **Approach:** first we blamed FAST-LIO2, because a replay asked to run at 2x only reached about 0.8x. Playing the recording with nothing else running was just as slow (0.86x), so the slow part was the replay, not FAST-LIO2, which kept pace with it. Lesson: measure each program alone before blaming one.
+- **Solution:** the live node (`phase3/floor_manager_node.py`) uses the rangefinder reading from the moment of each FAST-LIO2 position, remembers 3 minutes of readings, and prints how many seconds behind it is.
+- **Result:** on four recorded flights its heights match the offline version within 0.01 cm, even with 60 s of delay. Live flight: see #28.
+
+### 27. Merge leftovers in the README
+- **Problem:** the first `git pull` joined our README with the one GitHub had made, and left the markers `<<<<<<<`, `=======` and `>>>>>>>` in the file.
+- **Solution:** removed them. After any merge conflict, search for `<<<<<<<` before committing.
+
+### 28. First live flight: floor manager works, sideways drift does not
+- **Test:** 2026-12-21, val_04, FAST-LIO2, the floor manager and RViz all running while the drone flew the full tour. The pilot still used the simulator's true position.
+- **Result, floor manager on:** passes the 0.3 m gate on every floor, but only just on floor 0. All 5 floors followed, 0.0 s behind at landing. Scored on one position per second, not ten as in #25.
+
+  | Floor | ATE with floor manager | ATE of FAST-LIO2 alone | Worst sideways error |
+  |---|---|---|---|
+  | 0 | 0.26 m | 0.70 m | **0.46 m** |
+  | 1 | 0.12 m | 0.50 m | 0.26 m |
+  | 2 | 0.10 m | 0.55 m | 0.18 m |
+  | 3 | 0.07 m | 0.58 m | 0.16 m |
+  | 4 | 0.14 m | 0.65 m | 0.14 m |
+
+- **What we saw:** on the way up, the height gap is almost zero at the stairs and grows along the corridor, so FAST-LIO2's map is **tilted**, more on each floor (about 0.8, 1.6 and 2.0 degrees on floors 1 to 3).
+- **Problem:** we expected FAST-LIO2 to snap back onto its first walls on floor 0, as it did in the recorded flight (#25). It did not: it landed with 1.09 m of height error and 0.45 m sideways. The floor manager removed the height error (0.01 m left) but cannot touch the sideways error.
+- **Likely cause, not proven:** the height error on the way down was about 1.0 m here and 0.5 m in the recorded flight. FAST-LIO2 only matches points to map that is close by, so with 1 m of error the old walls and floor may be too far off to lock onto.
+- **Next:** loop closure, to recognise a place seen before and correct the whole path, sideways too.
+
 ---
 
 ## Problems found in the plan itself
