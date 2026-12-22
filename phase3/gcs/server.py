@@ -8,7 +8,7 @@ This server is the ground side of the radio: everything from the drone comes in 
 Two things do not go through the radio, because they are not the drone's: the link quality (the ground station measures it)
 and, if the page asks for it, the simulator's true position and the real people (debug overlay, simulation only).
 
-The Start button launches the whole stack for a building, each program with its own log in gcs/logs/:
+The Start button launches the whole stack for a building, each program with its own log in gcs/logs/BUILDING_DATE_TIME/:
    simulator (visible window, own position) -> FAST-LIO2, floor manager, to_px4, person tracker, radio, commander."""
 import asyncio, glob, json, math, os, signal, subprocess, threading, time
 from collections import deque
@@ -32,15 +32,16 @@ class Stack:
         w = f"../building/worlds/{b}.json"
         return dict(lio=["../ws/install/fast_lio/lib/fast_lio/fastlio_mapping", "--ros-args", "--params-file", "fastlio_x500.yaml"],
                     fm=["python3", "-W", "ignore", "-u", "floor_manager_node.py"], px4=["python3", "-W", "ignore", "-u", "to_px4.py", w],
-                    people=["python3", "-W", "ignore", "-u", "person_node.py", w, "--out", f"runs/person/{b}_gcs.json"],
+                    people=["python3", "-W", "ignore", "-u", "person_node.py", w, "--out", f"runs/person/{b}_gcs_{time.strftime('%m%d_%H%M')}.json"],
                     radio=["python3", "-W", "ignore", "-u", "../building/link_model.py", w], commander=["python3", "-W", "ignore", "-u", "commander.py", w])
 
     def run(self, name, argv, cwd=P3):
-        self.p[name] = subprocess.Popen(argv, cwd=cwd, stdout=open(f"{LOGS}/{name}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
+        self.p[name] = subprocess.Popen(argv, cwd=cwd, stdout=open(f"{self.logs}/{name}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
 
     def start(self, b):
         if self.state != "stopped": return self.say("stack", f"The stack is {self.state}.")
-        self.building, self.state = b, "starting"; threading.Thread(target=self._start, args=(b,), daemon=True).start()
+        self.building, self.state = b, "starting"; self.logs = f"{LOGS}/{b}_{time.strftime('%m%d_%H%M')}"; os.makedirs(self.logs, exist_ok=True)   # one folder per run
+        threading.Thread(target=self._start, args=(b,), daemon=True).start()
 
     def _start(self, b):
         try:
@@ -49,7 +50,7 @@ class Stack:
             self.run("sim", ["./start.sh", "x500", "--sensors", "--own-position", "--building", f"../building/worlds/{b}.json"], cwd=f"{ROOT}/phase1")
             t = time.time()
             while "DRONE_READY" not in open(sim_log).read():
-                if time.time() - t > 240 or self.state != "starting": raise RuntimeError("the simulator did not get ready (see gcs/logs/sim.log)")
+                if time.time() - t > 240 or self.state != "starting": raise RuntimeError(f"the simulator did not get ready (see {self.logs}/sim.log)")
                 time.sleep(1)
             time.sleep(6)
             for name, argv in self.programs(b).items(): self.run(name, argv); time.sleep(1)

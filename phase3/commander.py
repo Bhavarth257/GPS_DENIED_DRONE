@@ -31,7 +31,7 @@ ACC, V_SAFE, LOOK_S = 0.9, 0.6, 10.0          # m/s2 pilot acceleration; m/s spe
 TELEOP = dict(vx=0.6, vy=0.5, vz=0.3, wz=0.5)  # top speeds for the keys: m/s, m/s, m/s, rad/s
 ENDURANCE_S, GO_HOME_AT = 25 * 60, 15.0       # simulated battery: full flight time, and the % at which it flies home by itself
 HELP = ("take off | land | hold | go home | teleop | search the building | search floor 2 | search floors 1 and 3 | "
-        "explore this floor | status")
+        "resume (the last search, after a battery swap) | explore this floor | status")
 WORDS = {"ground": 0, "zero": 0, "first": 1, "one": 1, "second": 2, "two": 2, "third": 3, "three": 3, "fourth": 4, "four": 4, "top": None}
 
 
@@ -46,6 +46,7 @@ def understand(text, floors):
     if has("teleop", "manual", "i have control", "my control"): return "teleop", None
     if has("take off", "takeoff", "launch", "lift off"): return "takeoff", None
     if has("explore"): return "explore", None
+    if has("resume", "continue", "carry on", "keep going"): return "resume", None
     if has("status", "where are you", "report"): return "status", None
     if has("search", "find", "look for"):
         nums = [int(n) for n in re.findall(r"\b(\d)\b", t)] + [floors - 1 if WORDS[w] is None else WORDS[w] for w in WORDS if f" {w} " in t]
@@ -63,6 +64,7 @@ class Commander:
         self.map, self.lock, self.version, self.sent = MP.Mapper(), threading.Lock(), {}, {}; self.S = dict(odom=None, floor=None, level=None, last_map=0.0)
         self.scans, self.cmds, self.teleop = deque(maxlen=5), deque(), dict(vx=0, vy=0, vz=0, wz=0, wall=0.0)
         self.crumbs = []                                                         # where we have flown: the way home
+        self.plan = None                                                         # the search under way: its steps and the next one, for "resume"
         self.mode, self.mission, self.gen, self.yaw, self.battery, self.flown = "on ground", "", None, None, 100.0, 0.0
         self.local = self.att = None; self.speed = 0.0; self.notes = deque(maxlen=5); self.truth = deque(maxlen=200); self.last_t = 0.0
         self.warned, self.dt = -99.0, 0.02; self.rate = deque(maxlen=50)
@@ -75,10 +77,14 @@ class Commander:
         n.create_subscription(String, "/drone/command", lambda m: self.cmds.append(m.data), 20)
         n.create_subscription(String, "/drone/teleop", self.on_teleop, 20)
         self.pub = {k: n.create_publisher(String, f"/drone/{k}", 20) for k in ("status", "event", "map_delta")}
-        self.spin = threading.Thread(target=rclpy.spin, args=(n,), daemon=True); self.spin.start()
+        self.spin = threading.Thread(target=self.ros_spin, daemon=True); self.spin.start()
         threading.Thread(target=self.listen, daemon=True).start()
         self.mav = mavutil.mavlink_connection("udpin:0.0.0.0:14540"); self.mav.wait_heartbeat(timeout=120)
         self.event("ready", f"Commander ready in {self.name}. Say 'help' for the commands.")
+
+    def ros_spin(self):
+        try: rclpy.spin(self.node)
+        except Exception: pass                                                   # Ctrl+C: ROS shuts down first
 
     # ---------- inputs ----------
     def listen(self):                                                            # the simulator's clock (and true position, only to warn)
@@ -162,9 +168,10 @@ class Commander:
         """Wait for the next simulated step and read everything new."""
         while not self.truth or self.truth[-1][0] == self.last_t: time.sleep(.001)
         t = self.truth[-1][0]; dt = t - self.last_t if self.last_t else 0.0; self.dt = min(dt, 0.1); self.last_t = t; self.pump(); self.rate.append((t, time.time()))
-        if self.armed() and self.local is not None and self.local[2] - self.level() > 0.4:   # flying: battery, the way home
+        if self.armed() and self.local is not None:                              # motors on: the battery drains (also on stairs and while taking off)
             self.flown += dt; self.battery = max(0.0, 100.0 * (1 - self.flown / ENDURANCE_S))
-            if not self.crumbs or np.linalg.norm(self.local - self.crumbs[-1][:3]) > 0.3: self.crumbs.append((*self.local, self.floor()))
+            if self.mode not in ("taking off", "landing") and (not self.crumbs or np.linalg.norm(self.local - self.crumbs[-1][:3]) > 0.3):
+                self.crumbs.append((*self.local, self.floor()))                  # the way home, stairs included
         if self.local is not None and self.truth and t - self.warned > 10:           # referee: our position against the truth (simulation only)
             err = float(np.linalg.norm(self.local - self.truth[-1][1:4]))
             if err > 0.5 and self.armed(): self.warned = t; self.event("warning", f"own position is {err:.2f} m wrong (simulation check)")
@@ -225,22 +232,29 @@ class Commander:
         if not found: return np.zeros(3)
         dx = np.array([*found["shift"], 0.0]); yield from self.line(at, np.array(at) + dx, .3); return dx
 
-    def search(self, floors):
-        """The tour with a turn in every room (route.py), from the start mark. Uses the building plan: a stand-in until exploration takes stairs."""
+    def search(self, floors, resume=False):
+        """The tour with a turn in every room (route.py), from the start mark. Uses the building plan: a stand-in until exploration takes stairs.
+        resume: carry on with the last search (after a battery swap): the part already searched is flown again without the turns."""
         if not self.armed(): yield from self.takeoff()
         if np.linalg.norm(self.local[:2] - self.home[:2]) > 1.0 or self.floor() != 0:
             self.event("info", "Going to the start mark first."); yield from self.go_home(land=False)
-        steps, info = RT.Planner(self.d, search=True).tour(None if len(floors) == len(self.levels) else floors)
-        what = "the building" if len(floors) == len(self.levels) else "floor" + ("s " if len(floors) > 1 else " ") + " and ".join(map(str, floors))
-        self.mode = "searching"; self.event("search", f"Searching {what}: {info['steps']} steps, {sum('look' in s for s in steps)} look spots, about {info['minutes']:.0f} simulated minutes plus the turns.")
+        if resume: steps, info, what, done = self.plan["steps"], self.plan["info"], self.plan["what"], self.plan["next"]
+        else:
+            steps, info = RT.Planner(self.d, search=True).tour(None if len(floors) == len(self.levels) else floors); done = 1
+            what = "the building" if len(floors) == len(self.levels) else "floor" + ("s " if len(floors) > 1 else " ") + " and ".join(map(str, floors))
+        self.plan = dict(steps=steps, info=info, what=what, next=done)
+        self.mode = "searching"; self.event("search", f"Searching {what}: {info['steps']} steps, {sum('look' in s for s in steps)} look spots, about {info['minutes']:.0f} simulated minutes plus the turns."
+                                            + (f" Resuming at step {done}: flying the first {done - 1} without turning." if resume else ""))
         at = np.array(steps[0]["p"]); yield from self.line(self.local, at, .5)
         for i, s in enumerate(steps[1:], 1):
-            self.mission = f"searching {what}: step {i}/{len(steps) - 1}"; goal = np.array(s["p"])
+            again = i < done                                                     # searched before the battery swap: just fly through
+            self.mission = f"searching {what}: step {i}/{len(steps) - 1}" + (" (flying back to where it stopped)" if again else ""); goal = np.array(s["p"])
             if "door" in s:
                 dx = yield from self.centre_door(at, next(q for q in self.d["doors"] if q["id"] == s["door"])); at = at + dx; goal = goal + dx
             tight = any("door" in q or "stairs" in q for q in steps[i:i + 2]); yield from self.line(at, goal, s["v"], tight); at = goal
-            if "look" in s: self.event("look", f"Looking around in room {s['look']}."); yield from self.look_around(at, LOOK_S)
-        self.mission = ""; self.event("done", f"Finished searching {what}. Back at the start mark, holding. Say 'land' or give a new command.")
+            if "look" in s and not again: self.event("look", f"Looking around in room {s['look']}."); yield from self.look_around(at, LOOK_S)
+            self.plan["next"] = max(self.plan["next"], i + 1)
+        self.plan = None; self.mission = ""; self.event("done", f"Finished searching {what}. Back at the start mark, holding. Say 'land' or give a new command.")
         yield from self.hold(at)
 
     def filtered(self, goal_xy, z, v=V_SAFE, yaw=None):
@@ -303,15 +317,19 @@ class Commander:
     def land(self):
         self.mode = "landing"; self.cmd(M.MAV_CMD_NAV_LAND); t = time.time()
         while self.armed() and time.time() - t < 90: yield None
-        self.mode = "on ground"; self.event("landed", f"Landed. Battery {self.battery:.0f}%.")
+        self.mode = "on ground"; self.event("landed", f"Landed. Battery {self.battery:.0f}%." + (f" The search stopped at step {self.plan['next']}: swap the battery and say 'resume'." if self.plan else ""))
         while True: yield None
 
     def teleop_mode(self):
         """The operator's keys: speeds in the drone's own frame, turned into the building frame, through the safety filter."""
         if not self.armed(): yield from self.takeoff()
-        self.mode = "teleop"; self.mission = "keys: W/S forward, A/D sideways, Q/E turn, R/F up and down"; z = self.local[2]; self.yaw = self.heading()
+        self.mode = "teleop"; self.mission = "keys: W/S forward, A/D sideways, Q/E turn, R/F up and down"; z = self.local[2]; self.yaw = self.heading(); stop = None
         while True:
             k = self.teleop if time.time() - self.teleop["wall"] < 0.6 else dict(vx=0, vy=0, vz=0, wz=0)   # keys let go, or the link dropped them: stop
+            if not any(k[a] for a in TELEOP):                                    # no key: stay where the keys were let go (not where it coasts to)
+                if stop is None: stop = np.array([*self.local[:2], z])
+                yield stop, (0, 0, 0), None, (0, 0, 0); continue
+            stop = None
             h = self.heading(); fwd = np.array([k["vx"] * TELEOP["vx"], k["vy"] * TELEOP["vy"]]); want = np.array([[math.cos(h), -math.sin(h)], [math.sin(h), math.cos(h)]]) @ fwd
             lv = self.level(); z = float(np.clip(z + k["vz"] * TELEOP["vz"] * self.dt, lv + 0.5, lv + 2.0))
             target = self.safe_step(want, z, self.yaw + k["wz"] * TELEOP["wz"] * self.dt)
@@ -326,12 +344,13 @@ class Commander:
         if action == "land" and not flying: return self.event("reply", "I am on the ground.")
         if action == "hold" and not flying: return self.event("reply", "I am on the ground.")
         if action == "takeoff" and flying: return self.event("reply", "I am already flying.")
+        if action == "resume" and not self.plan: return self.event("reply", "There is no unfinished search to resume.")
         if self.gen: self.gen.close()
         self.mission = ""
         self.gen = dict(takeoff=lambda: self._then_hold(self.takeoff()), hold=lambda: self.hold(), land=lambda: self.land(), home=lambda: self.go_home(),
-                        teleop=lambda: self.teleop_mode(), explore=lambda: self.explore(), search=lambda: self.search(arg))[action]()
+                        teleop=lambda: self.teleop_mode(), explore=lambda: self.explore(), search=lambda: self.search(arg), resume=lambda: self.search(None, resume=True))[action]()
         self.event("reply", {"takeoff": "Taking off.", "hold": "Holding here.", "land": "Landing here.", "home": "Going home.", "teleop": "Teleop: you have control (W A S D, Q E, R F).",
-                             "explore": "Exploring this floor.", "search": "Searching " + ("the building." if len(arg or []) == len(self.levels) else f"floor(s) {arg}.")}[action])
+                             "explore": "Exploring this floor.", "resume": f"Resuming the search at step {self.plan['next'] if self.plan else 0}.", "search": "Searching " + ("the building." if len(arg or []) == len(self.levels) else f"floor(s) {arg}.")}[action])
 
     def _then_hold(self, g): yield from g; yield from self.hold()
 
@@ -368,4 +387,6 @@ if __name__ == "__main__":
     c = Commander(a.building)
     try: c.run()
     except KeyboardInterrupt: pass
-    finally: rclpy.shutdown(); c.spin.join(3)
+    finally:
+        if rclpy.ok(): rclpy.shutdown()
+        c.spin.join(3)

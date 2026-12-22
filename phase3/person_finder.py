@@ -18,6 +18,9 @@ JUMP = 0.35                                # m: a jump this big in distance is w
 HALF_BODY = 0.12                           # m: the camera sees the front of the body; the middle is about this much further
 MAX_RANGE = 8.0                            # m: farther than this the depth is too noisy
 MIN_POINTS = 30
+TOP_PART = 0.55                            # use the top 55% of the box: what hides a person (desks, chairs) is usually below
+LOCATE_MODE = "upright"                    # old: nearest group in the whole box; top: nearest in the top part; upright: top part only for boxes taller than wide; biggest: biggest group in the top part
+UPRIGHT = 1.0                              # box height / width above this: standing, sitting or crouching (a lying person's box is wide: its top part is background)
 
 
 class Detector:
@@ -46,6 +49,8 @@ def locate(box, depth, pos, rot, level):
     x1, y1, x2, y2 = box[:4]
     w = x2 - x1; a, b = int(max(x1 + 0.2 * w, 0)), int(min(x2 - 0.2 * w, W))      # middle 60% across: less background at the sides
     c, d = int(max(y1, 0)), int(min(y2, H))
+    upright = (y2 - y1) > UPRIGHT * w
+    if LOCATE_MODE in ("top", "biggest") or (LOCATE_MODE == "upright" and upright): d = int(min(y1 + TOP_PART * (y2 - y1), H))   # top part: furniture hides people from below
     if b - a < 3 or d - c < 3: return None, "box too small"
     vv, uu = np.mgrid[c:d, a:b]; z = depth[c:d, a:b]; ok = (z > 0) & (z < MAX_RANGE)
     if ok.sum() < MIN_POINTS: return None, "no depth (too far)"
@@ -54,7 +59,10 @@ def locate(box, depth, pos, rot, level):
     if len(P) < MIN_POINTS: return None, "only floor in the box"
     eye = rot.apply(CAM_POS) + pos; r = np.hypot(*(P[:, :2] - eye[:2]).T)
     order = np.argsort(r); rs = r[order]; i0 = int(0.05 * len(rs))                 # skip the nearest 5%: noise and edges
-    gap = np.nonzero(np.diff(rs[i0:]) > JUMP)[0]; i1 = i0 + (gap[0] + 1 if len(gap) else len(rs) - i0)
+    gap = np.nonzero(np.diff(rs[i0:]) > JUMP)[0]
+    if LOCATE_MODE == "biggest":                                               # the biggest group at one distance: YOLO's box is mostly the person
+        cuts = np.concatenate([[i0], i0 + gap + 1, [len(rs)]]); k = int(np.argmax(np.diff(cuts))); i0, i1 = cuts[k], cuts[k + 1]
+    else: i1 = i0 + (gap[0] + 1 if len(gap) else len(rs) - i0)
     body = P[order[i0:i1]]
     if len(body) < MIN_POINTS: return None, "person not separated from the background"
     xy = np.median(body[:, :2], axis=0); ray = xy - eye[:2]; dist = np.linalg.norm(ray)

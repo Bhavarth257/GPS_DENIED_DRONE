@@ -48,7 +48,7 @@ class PersonNode:
         self.own, self.true = PF.Tracker(), PF.Tracker()
         self.odom, self.gt, self.rgb, self.depth = deque(maxlen=100), deque(maxlen=300), deque(maxlen=10), deque(maxlen=10)
         self.floor = self.level = None; self.pending = deque(maxlen=12); self.got = dict(colour=0, depth=0, pairs=0); self.lock = threading.Lock()
-        self.log, self.cost, self.frames, self.skipped, self.saved = [], [], 0, dict(), set()
+        self.log, self.cost, self.frames, self.skipped, self.saved, self.patches = [], [], 0, dict(), set(), []
         n.create_subscription(Odometry, "/drone/odom", self.odom.append, 50)
         n.create_subscription(Odometry, "/ground_truth/odom", self.gt.append, 100)
         n.create_subscription(Int32, "/drone/floor", lambda m: setattr(self, "floor", m.data), 5)
@@ -120,6 +120,9 @@ class PersonNode:
             cv2.rectangle(view, (int(b[0]), int(b[1])), (int(b[2]), int(b[3])), col, 2)
             cv2.putText(view, f"{b[4]:.2f}" + (f" {r['dist']:.1f}m" if r else f" {why}"), (int(b[0]), max(int(b[1]) - 4, 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, col, 1)
             entry = dict(t=t, floor=floor, box=[round(float(v), 1) for v in b[:4]], conf=round(float(b[4]), 3), why=why)
+            x1, y1, x2, y2 = (int(max(0, min(v, lim))) for v, lim in zip(b[:4], (dm.width, dm.height, dm.width, dm.height)))   # keep the depth in the box: re-score offline later
+            self.patches.append(dict(i=len(self.log), at=(x1, y1), depth=(depth[y1:y2, x1:x2] * 1000).astype("<u2"), own=(own[0], own[1].as_quat()), level=level,
+                                     true=(true[0], true[1].as_quat()) if true is not None else None, true_level=self.levels[floor]))
             if r:
                 p = self.own.add(floor, r["xy"], b[4], t); entry.update(own=[round(float(v), 3) for v in r["xy"]], dist=round(r["dist"], 2), top=round(r["top"], 2), points=r["points"])
                 if true is not None:
@@ -156,7 +159,8 @@ class PersonNode:
         if self.out:
             json.dump(dict(building=self.name, yolo_ms=ms, pictures=self.frames, received=self.got, skipped=self.skipped, own=self.own.result(), true=self.true.result(),
                            sightings=self.log), open(self.out, "w"), indent=1)
-            print("saved", self.out, "- score it with:  python3 score_people.py", self.out)
+            np.save(os.path.splitext(self.out)[0] + "_boxes.npy", np.array(self.patches, dtype=object), allow_pickle=True)
+            print("saved", self.out, "and the depth in every box (_boxes.npy) - score it with:  python3 score_people.py", self.out)
 
 
 if __name__ == "__main__":

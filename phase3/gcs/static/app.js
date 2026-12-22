@@ -50,7 +50,7 @@ function fitView() {
 
 // ---------- status from the drone ----------
 function onStatus(d) {
-  S.status = d; S.floor = d.floor;
+  S.status = d; S.floor = d.floor; S.heardAt = Date.now();
   if (d.armed || d.alt > 0.3) {
     const p = (S.path[d.floor] = S.path[d.floor] || []), last = p[p.length - 1];
     if (!last || Math.hypot(last[0] - d.x, last[1] - d.y) > 0.15) { p.push([d.x, d.y]); if (p.length > 6000) p.shift(); }
@@ -135,7 +135,7 @@ function draw() {
   }
   // true position (debug) and the drone
   if ($("truth").checked && S.truth && S.status && S.status.floor === k) arrow(g, sx(S.truth.x), sy(S.truth.y), S.truth.yaw, "rgba(255,255,255,.9)", false, m);
-  if (S.status && S.status.floor === k) arrow(g, sx(S.status.x), sy(S.status.y), S.status.yaw, "#4fa3ff", true, m);
+  if (S.status && S.status.floor === k) arrow(g, sx(S.status.x), sy(S.status.y), S.status.yaw, stale() ? "#8a94a6" : "#4fa3ff", true, m);   // grey: last known place, no news
   // scale bar
   g.fillStyle = "#8a94a3"; g.fillRect(W - 20 - 5 * m, H - 18, 5 * m, 3); g.font = "11px system-ui"; g.fillText("5 m", W - 20 - 5 * m, H - 24);
 }
@@ -193,3 +193,14 @@ function showKeys() { document.querySelectorAll("#keys kbd").forEach((x) => x.cl
 setInterval(() => { if (held.size && S.status && S.status.mode === "teleop") sendKeys(); }, 100);
 
 connect(); draw();
+
+// ---------- no news from the drone (radio dead zone): say so instead of showing old numbers as live ----------
+function stale() { return S.heardAt && Date.now() - S.heardAt > 3000; }
+setInterval(() => {
+  if (!S.heardAt) return;
+  const n = (Date.now() - S.heardAt) / 1000, old = n > 3;
+  $("sHeard").textContent = old ? `${n.toFixed(0)} s ago` : "now"; $("sHeard").style.color = old ? "var(--warn)" : "";
+  $("modeBadge").textContent = old ? `${S.status.mode} · no news ${n.toFixed(0)} s (weak link)` : S.status.mode;
+  $("modeBadge").style.color = old ? "var(--warn)" : "";
+  if (old) draw();
+}, 1000);

@@ -24,3 +24,5 @@ phase3/models/
 
 # Command center program logs
 phase3/gcs/logs/
+# depth patches of every YOLO box (large): made by person_node.py, used by score_people.py --relocate
+phase3/runs/person/*_boxes.npy

@@ -6,12 +6,28 @@ Each person found is paired with the nearest real person on the same floor (at m
   missed     real people with no found person (never seen, or seen fewer than 3 times)
   false      found people with no real person nearby: something that is not a person, or one person counted twice
 Two columns: with our own position (what the real drone would report) and with the true position (the camera alone).
---retrack re-runs the tracker on the saved sightings, so tracker settings can be tried without flying again."""
+--retrack re-runs the tracker on the saved sightings, so tracker settings can be tried without flying again.
+--relocate old|top|biggest places every sighting again from the depth saved in each box (person_node.py writes NAME_boxes.npy),
+  with that rule of person_finder.locate, then re-runs the tracker: locate rules can be tried without flying again."""
 import argparse, json, os
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 import person_finder as PF
 HERE = os.path.dirname(os.path.abspath(__file__)); MATCH = 2.0
+
+
+def relocate(path, sightings, mode):
+    """Place every sighting again from its saved depth patch, with locate rule `mode`."""
+    from scipy.spatial.transform import Rotation
+    PF.LOCATE_MODE = mode; out = [dict(s) for s in sightings]
+    for s in out: s.pop("own", None); s.pop("true", None)
+    for p in np.load(path.replace(".json", "_boxes.npy"), allow_pickle=True):
+        depth = np.zeros((PF.H, PF.W)); (x1, y1), z = p["at"], p["depth"] / 1000.0; depth[y1:y1 + z.shape[0], x1:x1 + z.shape[1]] = z; s = out[p["i"]]
+        for key, pose, level in (("own", p["own"], p["level"]), ("true", p["true"], p["true_level"])):
+            if pose is None: continue
+            r, _ = PF.locate(np.array(s["box"] + [s["conf"]]), depth, np.asarray(pose[0]), Rotation.from_quat(pose[1]), level)
+            if r: s[key] = r["xy"].tolist()
+    return out
 
 
 def retrack(sightings, key):
@@ -34,8 +50,10 @@ def match(found, truth):
     return rows
 
 
-def score(path, again):
-    r = json.load(open(path)); d = json.load(open(f"{HERE}/../building/worlds/{r['building']}.json")); truth = d["people"]
+def score(path, again, mode=None):
+    r = json.load(open(path))
+    if mode: r["sightings"] = relocate(path, r["sightings"], mode); again = True
+    d = json.load(open(f"{HERE}/../building/worlds/{r['building']}.json")); truth = d["people"]
     print(f"\n{r['building']}: {len(truth)} people in the building, {r['pictures']} pictures, YOLO {r['yolo_ms']:.0f} ms each, {len(r['sightings'])} boxes")
     out = {}
     for key, label in (("own", "own position"), ("true", "true position")):
@@ -52,10 +70,10 @@ def score(path, again):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("runs", nargs="+"); ap.add_argument("--retrack", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("runs", nargs="+"); ap.add_argument("--retrack", action="store_true"); ap.add_argument("--relocate", choices=["old", "top", "upright", "biggest"]); a = ap.parse_args()
     allerr, people = {"own": [], "true": []}, 0
     for p in a.runs:
-        o, n = score(p, a.retrack); people += n
+        o, n = score(p, a.retrack, a.relocate); people += n
         for k in o: allerr[k] += o[k]
     e = allerr["own"]
     if e:

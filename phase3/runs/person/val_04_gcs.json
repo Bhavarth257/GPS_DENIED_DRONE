@@ -1,0 +1,17 @@
+{
+ "building": "val_04",
+ "yolo_ms": 40.59651775667035,
+ "pictures": 5753,
+ "received": {
+  "colour": 5755,
+  "depth": 5755,
+  "pairs": 5755
+ },
+ "skipped": {
+  "no own position at picture time": 2,
+  "not at flight height": 1608
+ },
+ "own": [],
+ "true": [],
+ "sightings": []
+}
