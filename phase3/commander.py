@@ -29,7 +29,8 @@ import layout as BL, route as RT, mapper as MP, explore as EX, safety_filter as 
 M = mavutil.mavlink
 ACC, V_SAFE, LOOK_S = 0.9, 0.6, 10.0          # m/s2 pilot acceleration; m/s speed with the safety filter; s per turn when searching
 TELEOP = dict(vx=0.6, vy=0.5, vz=0.3, wz=0.5)  # top speeds for the keys: m/s, m/s, m/s, rad/s
-ENDURANCE_S, GO_HOME_AT = 25 * 60, 15.0       # simulated battery: full flight time, and the % at which it flies home by itself
+ENDURANCE_S, GO_HOME_AT = 25 * 60, 15.0       # simulated battery: full flight time, and the % at which it flies home by itself at the latest
+HOME_SPEED, HOME_SPARE = 0.4, 5.0             # earlier if the way home needs more: planned at 0.4 m/s (val_00: 86 m home took 180 s = 0.48 m/s), plus 5 % for landing
 HELP = ("take off | land | hold | go home | teleop | search the building | search floor 2 | search floors 1 and 3 | "
         "resume (the last search, after a battery swap) | explore this floor | status")
 WORDS = {"ground": 0, "zero": 0, "first": 1, "one": 1, "second": 2, "two": 2, "third": 3, "three": 3, "fourth": 4, "four": 4, "top": None}
@@ -292,18 +293,26 @@ class Commander:
             elif self.now() - best[1] > 8: ex.done.append(tuple(goal)); path = goal = None
         self.mission = ""; self.event("done", f"Floor {k} explored: nothing new to see. Holding."); yield from self.hold()
 
+    def home_route(self):
+        """The way back to the start mark along our own path, cutting out loops. Returns (points, length in m)."""
+        c = np.array([p[:3] for p in self.crumbs] + [self.home + [0, 0, 0]], float); c[-1, 2] = self.levels[0] + self.off[2] + BL.FLY
+        route, i = [self.local.copy()], len(c) - 1                                # walk back from now, jumping to the oldest crumb that is close by
+        while True:
+            r = route[-1]; near = np.nonzero((np.hypot(*(c[:i, :2] - r[:2]).T) < 0.6) & (np.abs(c[:i, 2] - r[2]) < 0.3))[0]
+            i = near[0] if len(near) else i - 1
+            if i < 0: break
+            route.append(c[i])
+        route.append(c[-1]); return route, float(sum(np.linalg.norm(a - b) for a, b in zip(route, route[1:])))
+
+    def battery_for_home(self):
+        """% of battery the way home needs now, with the spare for landing. Worked out every 10 simulated seconds (it walks the whole path)."""
+        if self.now() - getattr(self, "_need_t", -1e9) > 10: self._need_t, self._need = self.now(), 100 * self.home_route()[1] / HOME_SPEED / ENDURANCE_S + HOME_SPARE
+        return self._need
+
     def go_home(self, land=True):
         """Back to the start mark along our own path (no floor plan needed), cutting out loops; the safety filter on level parts."""
         if not self.armed(): self.event("info", "Already on the ground."); return
-        self.mode = "going home"; c = [np.array(p[:3]) for p in self.crumbs] + [self.home + [0, 0, 0]]
-        c[-1][2] = self.levels[0] + self.off[2] + BL.FLY
-        route, i = [self.local.copy()], len(c) - 1                                # walk back from now, jumping to the oldest crumb that is close by
-        while True:
-            near = [j for j in range(i) if np.linalg.norm(c[j][:2] - route[-1][:2]) < 0.6 and abs(c[j][2] - route[-1][2]) < 0.3]
-            i = min(near) if near else i - 1
-            if i < 0: break
-            route.append(c[i])
-        route.append(c[-1]); self.event("home", f"Going home along my own path: {sum(np.linalg.norm(a - b) for a, b in zip(route, route[1:])):.0f} m.")
+        self.mode = "going home"; route, length = self.home_route(); self.event("home", f"Going home along my own path: {length:.0f} m.")
         for n, p in enumerate(route[1:]):
             self.mission = f"going home: {n}/{len(route) - 1}"; t1 = self.now()
             while np.linalg.norm(self.local - p) > (.15 if n == len(route) - 2 else .3):
@@ -370,8 +379,8 @@ class Commander:
                 else:
                     try: self.start(action, arg)
                     except Exception as e: self.event("error", f"{action} failed: {e}")
-            if self.armed() and self.battery < GO_HOME_AT and self.mode not in ("going home", "landing"):
-                self.event("warning", f"Battery {self.battery:.0f}%: going home."); self.start("home", None)
+            if self.armed() and self.local is not None and self.mode not in ("going home", "landing", "taking off") and self.battery < max(GO_HOME_AT, self.battery_for_home()):
+                self.event("warning", f"Battery {self.battery:.0f}%: just enough to fly home ({self.battery_for_home():.0f}% needed with the spare): going home."); self.start("home", None)
             sp = None
             if self.gen:
                 try: sp = next(self.gen)

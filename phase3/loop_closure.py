@@ -7,6 +7,9 @@ How: 1. Keyframes: about once per metre, keep the LiDAR scan and the position (l
         A corridor's walls say nothing about the position ALONG the corridor, so each match is trusted only in the directions its walls can show.
      4. Pose graph: keyframes are beads on a string. The string between neighbours is FAST-LIO2's movement, each accepted match is an extra string.
         Find the positions that stretch all strings the least. This moves the whole path, not only the last point.
+     5. Wall heading (new): indoor walls run in two directions at right angles. Each keyframe measures which way its walls run;
+        if they look turned against the walls seen at the start, the heading has drifted by that much. This works on the FIRST
+        visit to a floor, where step 2 has nothing to compare with (val_00 search: 1.5 deg heading error after the stairs = 0.4 m at 15 m).
 Only x, y and heading are changed here. Height stays with the floor manager.
 Nothing here knows the building plan or the true position.   floor_manager_node.py runs it live.
 Limit: if the drift is more than SEARCH_M when the drone comes back, the old place is not found.
@@ -28,8 +31,13 @@ MAX_SHIFT_M, MAX_TURN_DEG = 1.5, 8.0
 MIN_SEEN = 0.04                     # a direction seen by less than this share of the points counts as not measured
 ODOM_M, ODOM_DEG = 0.02, 0.10       # trust in FAST-LIO2's movement, per keyframe step
 LOOP_M, LOOP_DEG = 0.03, 0.15       # trust in an accepted match
+WALL_HEADING = True                 # step 5 on/off
+WALL_DEG = 0.5                      # trust in one keyframe's wall heading
+WALL_PTS, WALL_SHARP = 150, 0.5     # use a scan only with this many wall points, clearly in two right-angle directions (0 = any way, 1 = perfectly square)
+WALL_MAX_DEG = 6.0                  # a bigger mismatch is not drift (a wall that is not square, clutter): ignored
 
 wrap = lambda a: (a + np.pi) % (2 * np.pi) - np.pi
+wrap90 = lambda a: (a + np.pi / 4) % (np.pi / 2) - np.pi / 4          # walls every 90 deg look the same
 rot2 = lambda a: np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
 
 
@@ -42,6 +50,14 @@ def wall_directions(p, tree):
     """The direction each point's surface faces, and whether its neighbourhood is flat enough to be a surface."""
     d, i = tree.query(p, k=10, workers=4); q = p[i] - p[i].mean(1, keepdims=True)
     w, v = np.linalg.eigh(np.einsum("nki,nkj->nij", q, q)); return v[:, :, 0], (w[:, 0] < 0.05 * w[:, 1]) & (d[:, -1] < 0.6)
+
+
+def wall_angle(scan):
+    """Which way the walls in a level scan run, from -45 to 45 deg (walls every 90 deg look the same), or None if the scan does not show it clearly."""
+    n, flat = wall_directions(scan, cKDTree(scan)); keep = flat & (np.abs(n[:, 2]) < 0.2)          # upright surfaces only: walls, not floor and ceiling
+    if keep.sum() < WALL_PTS: return None
+    z = np.mean(np.exp(4j * np.arctan2(n[keep, 1], n[keep, 0])))                                   # x4: the four wall directions fall on one angle
+    return float(np.angle(z) / 4) if abs(z) > WALL_SHARP else None
 
 
 def match(scan, old):
@@ -64,6 +80,7 @@ class LoopCloser:
     def __init__(self):
         self.t, self.raw, self.rot, self.scan, self.floor, self.up, self.z = [], [], [], [], [], [], []   # raw: x, y, heading from FAST-LIO2
         self.flown, self.pose, self.loops, self.tried, self.slope = [], [], [], 0, {}                                    # pose: corrected x, y, heading
+        self.wall, self.wall_ref, self.walls_used = [], None, 0       # wall: each keyframe's wall angle without its heading (None: not clear); wall_ref: the walls at the start
 
     def wants(self, p, q):
         """Is it time for a new keyframe?"""
@@ -85,7 +102,11 @@ class LoopCloser:
         self.t.append(t); self.raw.append(new); self.rot.append(R.from_quat(q).as_matrix()); self.up.append(np.asarray(p, float)); self.z.append(z)
         over = floor is not None and ABOVE_FLOOR[0] < z - level < ABOVE_FLOOR[1]; self.floor.append(floor if over else None)
         self.scan.append(thin(np.asarray(scan, float), 0.2)); self.slope[floor] = slope
-        return over and self.close()
+        a = wall_angle(self.scan[-1] @ (rot2_3(-yaw) @ r).T) if WALL_HEADING else None; self.wall.append(a)   # scan turned level, heading taken out
+        if a is not None and self.wall_ref is None: self.wall_ref = wrap90(a + self.pose[-1][2])
+        if over and self.close(): return True
+        if a is not None and abs(np.degrees(wrap90(a + self.pose[-1][2] - self.wall_ref))) > 0.2: self.solve()     # the heading has drifted: fix it now
+        return False
 
     def placed(self, k, z0):
         """Scan k in the corrected map, heights counted from z0."""
@@ -118,6 +139,8 @@ class LoopCloser:
         Z = rel(W, i, j); I = np.tile(np.diag([ODOM_M ** -2, ODOM_M ** -2, np.radians(ODOM_DEG) ** -2]), (N - 1, 1, 1))
         if self.loops:
             a, b, z, inf, _ = zip(*self.loops); i = np.r_[i, a]; j = np.r_[j, b]; Z = np.vstack([Z, z]); I = np.concatenate([I, inf])
+        wk = np.array([k for k, a in enumerate(self.wall) if a is not None], int) if self.wall_ref is not None else np.zeros(0, int)
+        wa = np.array([self.wall[k] for k in wk]); self.walls_used = 0
         for _ in range(rounds):
             e = rel(X, i, j) - Z; e[:, 2] = wrap(e[:, 2]); s = np.einsum("ni,nij,nj->n", e, I, e); w = 1 / (1 + s / 9.0)       # a string stretched far beyond its trust is doubted
             c, d = np.cos(X[i, 2]), np.sin(X[i, 2]); D = X[j, :2] - X[i, :2]; A = np.zeros((len(i), 3, 3)); B = np.zeros_like(A)
@@ -129,6 +152,10 @@ class LoopCloser:
                 for Q, q in ((A, i), (B, j)):
                     H = np.einsum("nij,njk->nik", PtI, Q); rows.append((3 * p[:, None, None] + np.arange(3)[None, :, None] + np.zeros((1, 1, 3), int)).ravel())
                     cols.append((3 * q[:, None, None] + np.arange(3)[None, None, :] + np.zeros((1, 3, 1), int)).ravel()); vals.append(H.ravel())
+            if len(wk):                                                         # wall heading: one string from each keyframe's heading to where its walls say it is
+                ew = wrap90(wa + X[wk, 2] - self.wall_ref); ok = np.abs(ew) < np.radians(WALL_MAX_DEG); kk, ew = wk[ok], ew[ok]; self.walls_used = int(ok.sum())
+                iw = np.radians(WALL_DEG) ** -2 / (1 + (ew / np.radians(WALL_DEG)) ** 2 / 9.0)
+                rows.append(3 * kk + 2); cols.append(3 * kk + 2); vals.append(iw); np.add.at(g, 3 * kk + 2, iw * ew)
             rows.append(np.arange(3)); cols.append(np.arange(3)); vals.append(np.full(3, 1e12))                                # the start stays where it is
             step = spsolve(coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(3 * N, 3 * N)).tocsc(), -g).reshape(N, 3)
             X += step; X[:, 2] = wrap(X[:, 2])
