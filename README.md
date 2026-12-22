@@ -46,5 +46,8 @@ FAST-LIO2 (LiDAR + motion sensor) is built in `ws/`. It is tested on recorded fl
 | check the safety filter with a bad simulated pilot (seconds) | `python3 safety_filter.py val_04` |
 | explore one floor with a simulated drone and LiDAR (a minute) | `python3 explore.py val_04 --floor 1`; picture `runs/val_04_explore_1.png` |
 | explore floor 0 live by itself: map, explorer, safety filter, PX4 (own-position stack running, as above) | `python3 explore_fly.py ../building/worlds/val_04.json --minutes 6` |
+| find people with the camera while the drone flies (YOLO + depth; needs floor_manager_node.py) | `python3 person_node.py ../building/worlds/val_04.json --out runs/person/val_04.json`; RViz shows the boxes and the people found |
+| search the building: turn once on look spots in every room so the camera sees it all | add `--search 10` to `fly_building.py ... --own --centre` (10 = simulated seconds per turn) |
+| score the people found against where they really are (gate: median error under 0.5 m) | `python3 score_people.py runs/person/val_04.json` (`--retrack` tries tracker settings on the saved sightings) |
 | score with a picture | `python3 eval_lio.py val_04 runs/val_04_lio.csv runs/val_04.png` |
 Settings: `fastlio_x500.yaml`. `ws/src/livox_ros_driver2` holds only two message types FAST-LIO2 needs to compile.

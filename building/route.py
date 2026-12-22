@@ -6,10 +6,12 @@ import layout as L
 
 SAFE = 0.44       # the planner keeps the drone's centre this far from everything (0.373 m is the propeller tip)
 CRUISE, DOOR, STAIR = 1.3, 0.8, 0.8
+LOOK_CLEAR = 1.0  # m: the search stops this far from everything in a room, if the room is big enough
+LOOK_RANGE = 5.0  # m: a room's spots together see all of it within this distance (the depth camera reaches 8 m)
 
 class Planner:
-    def __init__(self, d):
-        self.d, self.sp = d, L.Space(d); self.zone = {c["id"]: c["id"] for c in d["cells"]}       # cells joined without a wall are one zone
+    def __init__(self, d, search=False):
+        self.d, self.sp, self.search, self.searched = d, L.Space(d), search, set(); self.zone = {c["id"]: c["id"] for c in d["cells"]}       # cells joined without a wall are one zone
         for _ in d["cells"]:
             for a, b in d["joined"]: m = min(self.zone[a], self.zone[b]); self.zone[a] = self.zone[b] = m
         self.zone["outside"] = "outside"; self.steps = []; self.k = 0
@@ -58,11 +60,45 @@ class Planner:
         """Every door of this floor once, nearest first, going into each room and back out. `leave` = doors flown separately."""
         seen = set(leave)
         def visit(zone):
+            if self.search: self.look_around(zone)
             while True:
                 todo = [q for q in self.d["doors"] if q["floor"] == self.k and q["id"] not in seen and zone in (self.zone[q["a"]], self.zone[q["b"]])]
                 if not todo: return
                 q = min(todo, key=lambda q: math.dist(self.sides(q)[zone], self.at[:2])); seen.add(q["id"]); to = next(z for z in self.sides(q) if z != zone); self.cross(q, to); visit(to); self.cross(q, zone)
         visit(zone)
+
+    def look_spots(self, zone):
+        """Where to stop and turn once in this room. Big or L-shaped rooms get more than one spot: spots are added until
+        nearly all the room is within LOOK_RANGE of a spot, with nothing tall in between. Spots keep LOOK_CLEAR from everything if they can."""
+        sp = self.sp; q = 5; gi, gj = np.mgrid[q // 2:sp.shape[0]:q, q // 2:sp.shape[1]:q]; gx, gy = sp.x0 + (gi + .5) * sp.RES, sp.y0 + (gj + .5) * sp.RES   # every 0.5 m
+        inside = np.zeros(gx.shape, bool)
+        for r in self.rect[zone]: inside |= (gx > r[0]) & (gx < r[2]) & (gy > r[1]) & (gy < r[3])
+        C = np.where(inside, sp.clear[self.k][gi, gj], 0); free = inside & (C > .15)
+        if C.max() < SAFE + .15 or not free.any(): return []                     # too cramped to turn safely
+        cand = np.argwhere(C >= min(C.max(), LOOK_CLEAR)); todo = np.argwhere(free); P = np.stack([gx, gy], -1)
+        see = np.zeros((len(cand), len(todo)), bool)                             # which cells each spot can see
+        for n, c in enumerate(cand):
+            v = P[tuple(todo.T)] - P[tuple(c)]; dist = np.hypot(*v.T); near = dist < LOOK_RANGE; s = np.linspace(0, 1, 40)[:, None, None]
+            pts = P[tuple(c)] + s * v[near][None]; ii, jj = ((pts[..., 0] - sp.x0) / sp.RES).astype(int), ((pts[..., 1] - sp.y0) / sp.RES).astype(int)
+            see[n, np.nonzero(near)[0]] = (sp.clear[self.k][ii, jj] > 0).all(0)
+        mx, my = gx[inside].mean(), gy[inside].mean(); middle = np.hypot(P[tuple(cand.T)][:, 0] - mx, P[tuple(cand.T)][:, 1] - my)
+        left, out = np.ones(len(todo), bool), []
+        while left.sum() > 0.1 * len(todo) and len(out) < 4:
+            gain = (see & left).sum(1) - 0.01 * middle                           # most new cells seen; ties go to the middle
+            n = int(np.argmax(gain))
+            if (see[n] & left).sum() == 0: break
+            out.append(tuple(float(v) for v in P[tuple(cand[n])])); left &= ~see[n]
+        return out
+
+    def look_around(self, zone):
+        """Search: fly to the room's look spot and turn once there (the camera sees only 87 degrees ahead)."""
+        if (zone, self.k) in self.searched or zone == "outside": return
+        self.searched.add((zone, self.k)); spots = self.look_spots(zone)
+        while spots:
+            p = min(spots, key=lambda p: math.dist(p, self.at[:2])); spots.remove(p)       # nearest first
+            try: self.go(p)
+            except AssertionError: continue
+            self.add((*p, self.z()), CRUISE, look=f"{zone} floor {self.k}")
 
     def climb(self, s, k, down=False):
         P = L.stair_path(self.d, s, k); P = P[::-1] if down else P

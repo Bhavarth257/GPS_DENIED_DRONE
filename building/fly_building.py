@@ -1,12 +1,14 @@
 """Fly the whole tour of a building (every door, every stairwell) and measure how close the drone came to anything.
-   python3 fly_building.py building.json [--look] [--out result.json] [--own] [--centre] [--hover S] [--steps N] [--stop-at 5,12 --stop-for 45]
+   python3 fly_building.py building.json [--look] [--out result.json] [--own] [--centre] [--search S] [--hover S] [--steps N] [--stop-at 5,12 --stop-for 45]
 The simulator must be running with --building building.json. --look turns the nose towards the way it flies.
 --hover S: only take off, hold S seconds and land.   --steps N: fly the first N steps, come back the same way and land.
 --stop-at: hover this long after these steps, to see whether the drone keeps its place.
 Without --own the position comes from the simulator ("teleop" check of the building).
 With --own the drone steers by its own position (FAST-LIO2 + floor manager + loop closure, sent by phase3/to_px4.py; simulator started with --own-position).
 The true position is then used only to measure: the clock, the gap to the walls, and to end the test if the estimate is more than 0.6 m wrong.
---centre: in front of each door, find the door's middle in the LiDAR scan (phase3/door_finder.py), slide sideways onto it, then go through."""
+--centre: in front of each door, find the door's middle in the LiDAR scan (phase3/door_finder.py), slide sideways onto it, then go through.
+--search S: search the building: in every room fly to its look spots (route.py) and turn once at each, taking S simulated seconds per turn,
+            so the camera (87 degrees wide) sees the whole room. Run phase3/person_node.py alongside to find the people."""
 import argparse, json, math, os, socket, sys, threading, time
 import numpy as np
 from pymavlink import mavutil
@@ -14,8 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import layout as L, route as R
 from scipy.spatial.transform import Rotation
 
-ap = argparse.ArgumentParser(); ap.add_argument("building"); ap.add_argument("--look", action="store_true"); ap.add_argument("--out"); ap.add_argument("--own", action="store_true"); ap.add_argument("--hover", type=float, default=0); ap.add_argument("--steps", type=int, default=0); ap.add_argument("--stop-at", default=""); ap.add_argument("--stop-for", type=float, default=45); ap.add_argument("--centre", action="store_true"); a = ap.parse_args()
-d = json.load(open(a.building)); steps, info = R.Planner(d).tour()
+ap = argparse.ArgumentParser(); ap.add_argument("building"); ap.add_argument("--look", action="store_true"); ap.add_argument("--out"); ap.add_argument("--own", action="store_true"); ap.add_argument("--hover", type=float, default=0); ap.add_argument("--steps", type=int, default=0); ap.add_argument("--stop-at", default=""); ap.add_argument("--stop-for", type=float, default=45); ap.add_argument("--centre", action="store_true"); ap.add_argument("--search", type=float, default=0); a = ap.parse_args()
+d = json.load(open(a.building)); steps, info = R.Planner(d, search=a.search > 0).tour()
 if a.hover: steps = steps[:1]
 if a.steps:                                         # out and back: a step backwards goes through the same door or stairs
     out = steps[:a.steps + 1]; steps = out + [{**out[i], "p": out[i - 1]["p"]} for i in range(len(out) - 1, 0, -1)]
@@ -129,6 +131,10 @@ try:
             if found:
                 dx = np.array([*found["shift"], 0.0]); P.line(at, np.array(at) + dx, .3, yaw, True); at = tuple(np.array(at) + dx); goal = tuple(np.array(goal) + dx)
         tight = any("door" in q or "stairs" in q for q in steps[i:i + 2]); P.line(at, goal, s["v"], yaw, tight); at = goal; assert m.motors_armed(), "motors stopped"
+        if "look" in s:                                                          # turn once on the spot, then face the old way again
+            t, y0 = now(), P.yaw
+            while now() - t < a.search: P.send(at, yaw=y0 + 2 * math.pi * (now() - t) / a.search)
+            P.settle(at, y0, .10, .20, 4); res["looks"] = res.get("looks", 0) + 1
         if "door" in s: res["doors"].append(s["door"])
         if "stairs" in s: stair[s["stairs"]] = stair.get(s["stairs"], 0) + 1
         if str(i) in a.stop_at.split(","):

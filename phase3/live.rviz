@@ -66,6 +66,16 @@ Visualization Manager:
       Enabled: true
       Topic:
         Value: /map/frontiers
+    - Class: rviz_default_plugins/MarkerArray
+      Name: People found (person_node.py; red = found, grey = not sure yet)
+      Enabled: true
+      Topic:
+        Value: /people/markers
+    - Class: rviz_default_plugins/Image
+      Name: Camera with YOLO boxes (person_node.py)
+      Enabled: true
+      Topic:
+        Value: /people/image
   Enabled: true
   Global Options:
     Background Color: 30; 30; 30
