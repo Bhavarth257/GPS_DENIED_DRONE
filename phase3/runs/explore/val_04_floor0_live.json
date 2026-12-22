@@ -1,0 +1,15 @@
+{
+ "name": "val_04",
+ "ok": true,
+ "landed": true,
+ "smallest_gap_m": 0.013,
+ "touched": false,
+ "floor0_seen": 0.937,
+ "explore_s": 156,
+ "filter_interventions": 2433,
+ "own_position_error_m": {
+  "typical": 0.094,
+  "worst": 0.133
+ },
+ "px4": []
+}

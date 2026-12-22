@@ -1,0 +1,11 @@
+old = fastlio_x500.yaml, new = 'imu' settings.  Metres from the true position, old -> new.
+
+        |              FAST-LIO2 alone              |       full chain (what PX4 gets)        
+building|    mean       worst side    worst height  |  worst side   side at end   worst floor 
+val_00  | 0.23 -> 0.17  0.29 -> 0.37   0.42 -> 0.32 | 0.28 -> 0.23  0.01 -> 0.01  0.24 -> 0.19
+val_03  | 0.25 -> 0.20  0.16 -> 0.16   0.83 -> 0.64 | 0.17 -> 0.13  0.01 -> 0.01  0.10 -> 0.08
+val_02  | 0.12 -> 0.09  0.09 -> 0.19   0.53 -> 0.42 | 0.12 -> 0.18  0.01 -> 0.01  0.07 -> 0.08
+val_01  | 0.19 -> 0.17  0.21 -> 0.22   0.98 -> 0.86 | 0.18 -> 0.21  0.01 -> 0.02  0.11 -> 0.11
+val_04  | 0.26 -> 0.34  0.22 -> 0.21   0.78 -> 0.97 | 0.18 -> 0.17  0.01 -> 0.04  0.10 -> 0.13
+
+worst floor = the floor with the biggest average error (the plan's gate is 0.3 m on every floor).

@@ -1,6 +1,7 @@
-"""Test floor_manager_node.py on a recorded flight in about a minute, without the simulator.   python3 replay_node.py val_00 [--slip 0.5]
+"""Test floor_manager_node.py on a recorded flight in about a minute, without the simulator.   python3 replay_node.py val_00 [--slip 0.5] [--tag imu]
 
 Feeds the recording straight into the live node: FAST-LIO2's saved path (runs/NAME_lio.csv), the rangefinder and the LiDAR scans. Then scores the result floor by floor.
+--tag: use another FAST-LIO2 run, runs/NAME_TAG_lio.csv (made by run_lio.sh with a tag).
 --slip: adds a sideways slip (metres) in the second half, like the one in the first live flight.
 The scans of a flight are taken out of the recording once and kept in bags/scans/."""
 import argparse, json, os, time
@@ -36,8 +37,8 @@ def scans(name, E):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("--slip", type=float, default=0); a, ros = ap.parse_known_args(); t0 = time.time()
-    E = np.loadtxt(f"{HERE}/runs/{a.name}_lio.csv", delimiter=",", skiprows=1); row, off, pts = scans(a.name, E)
+    ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("--slip", type=float, default=0); ap.add_argument("--tag", default=""); a, ros = ap.parse_known_args(); t0 = time.time()
+    tag = f"_{a.tag}" if a.tag else ""; E = np.loadtxt(f"{HERE}/runs/{a.name}{tag}_lio.csv", delimiter=",", skiprows=1); row, off, pts = scans(a.name, E)
     if a.slip: s = np.clip((E[:, 0] - E[int(.6 * len(E)), 0]) / 60, 0, 1) * a.slip; E[:, 2] += .9 * s; E[:, 1] += .4 * s
     RG = [(secs(m.header), m.range) for m in read(a.name, "/rangefinder/range", Range)]
     T = np.array([(secs(m.header), m.pose.pose.position.x, m.pose.pose.position.y, m.pose.pose.position.z) for m in read(a.name, "/ground_truth/odom", Odometry)])
@@ -56,3 +57,5 @@ if __name__ == "__main__":
     K = np.array(lc.t); tk = np.column_stack([np.interp(K, T[:, 0], T[:, c]) for c in (1, 2)]); er = [np.hypot(*(z[:2] - (tk[k] - tk[j]))) for j, k, z, _, _ in lc.loops] or [0]      # drone always faced the same way in these flights
     print(f"{a.name} slip {a.slip}: ATE per floor without loops [{x}] with [{y}] | sideways worst {sx.max():.2f} -> {sy.max():.2f}, at the end {sx[-1]:.2f} -> {sy[-1]:.2f} m | matches {len(lc.loops)} of {lc.tried}, "
           f"error typical {np.median(er):.3f} worst {max(er):.2f} m | keyframes {len(K)}, slowest step {1e3 * max(slow):.0f} ms | {time.time() - t0:.0f} s")
+    json.dump(dict(name=a.name, tag=a.tag, slip=a.slip, ate_without=[float(v) for v in x.split()], ate_with=[float(v) for v in y.split()], side_without=float(sx.max()), side_with=float(sy.max()),
+                   end_without=float(sx[-1]), end_with=float(sy[-1]), loops=len(lc.loops)), open(f"{HERE}/runs/{a.name}{tag}_replay.json", "w"), indent=1)

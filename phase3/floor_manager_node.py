@@ -7,6 +7,7 @@ Publishes:   /drone/odom          the best position: height from the floor manag
              /drone/path          route with the floor manager only (green in RViz)
              /drone/path_closed   route with loop closure too (blue); the whole route moves when a loop is closed
              /drone/floor         floor number; 0 is where the drone took off
+             /drone/floor_height  height of that floor's ground in the /drone/odom frame (for the map, mapper_node.py)
 The corrections are in floor_manager.py, hover_hold.py and loop_closure.py. This file only connects them to ROS 2.
 /ground_truth/odom is read for ONE reason: to print how far off we are. It never goes into the correction. A real drone would not have it."""
 import argparse
@@ -19,7 +20,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from scipy.spatial.transform import Rotation as R
 from sensor_msgs.msg import PointCloud2, Range
-from std_msgs.msg import Int32
+from std_msgs.msg import Int32, Float32
 from floor_manager import FloorManager
 from hover_hold import HoverHold
 from loop_closure import LoopCloser, wrap
@@ -39,7 +40,7 @@ class FloorManagerNode(Node):
         self.odom_pub = self.create_publisher(Odometry, "/drone/odom", 20)
         self.path_pub = self.create_publisher(Path, "/drone/path", 5)
         self.closed_pub = self.create_publisher(Path, "/drone/path_closed", 5)
-        self.floor_pub = self.create_publisher(Int32, "/drone/floor", 5)
+        self.floor_pub = self.create_publisher(Int32, "/drone/floor", 5); self.level_pub = self.create_publisher(Float32, "/drone/floor_height", 5)
         self.create_subscription(Range, "/rangefinder/range", lambda m: self.ranges.append((secs(m.header), m.range)), LISTEN)
         self.create_subscription(Odometry, "/ground_truth/odom", self.on_truth, LISTEN)
         self.create_subscription(Odometry, "/Odometry", self.on_lio, LISTEN)
@@ -66,7 +67,7 @@ class FloorManagerNode(Node):
         self.odom_pub.publish(m)
         if self.csv: self.csv.write(f"{t:.4f},{p.x:.4f},{p.y:.4f},{p.z:.4f},{q.x:.5f},{q.y:.5f},{q.z:.5f},{q.w:.5f}\n"); self.csv.flush()
         if floor is not None:
-            self.floor_pub.publish(Int32(data=floor))
+            self.floor_pub.publish(Int32(data=floor)); self.level_pub.publish(Float32(data=float(self.fm.floors[floor].level)))
             if floor != self.floor: self.get_logger().info(f"=== now on floor {floor} (floors known: {len(self.fm.floors)})")
             self.floor = floor
         if t - self.shown < 1.0: return                                        # the rest once per simulated second

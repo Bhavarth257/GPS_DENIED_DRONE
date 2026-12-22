@@ -54,6 +54,18 @@ Visualization Manager:
       Color: 60; 150; 255
       Line Style: Billboards
       Line Width: 0.06
+    - Class: rviz_default_plugins/Map
+      Name: Map of this floor (mapper_node.py)
+      Enabled: true
+      Topic:
+        Value: /map/grid
+      Color Scheme: map
+      Alpha: 0.6
+    - Class: rviz_default_plugins/Marker
+      Name: Frontiers (cyan)
+      Enabled: true
+      Topic:
+        Value: /map/frontiers
   Enabled: true
   Global Options:
     Background Color: 30; 30; 30

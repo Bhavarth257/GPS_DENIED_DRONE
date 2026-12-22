@@ -38,5 +38,8 @@
  "ate": 0.21800597269230776,
  "metres": 516.2123542458414,
  "passed": false,
- "worst_moment_under_0_3": false
+ "worst_moment_under_0_3": false,
+ "side": 0.15611957378866242,
+ "height": 0.8334388910028583,
+ "gap": 0.10000000000002274
 }

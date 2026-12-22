@@ -1,0 +1,127 @@
+val_00 {'steps': 247, 'metres': 549, 'minutes': 13.3, 'clearance': 0.45}
+  door D001 (1.30 m): LiDAR says slide +0.02 m along the wall, opening 1.24 m
+  door D012 (1.10 m): LiDAR says slide +0.02 m along the wall, opening 1.02 m
+  door D012 (1.10 m): LiDAR says slide +0.01 m along the wall, opening 1.04 m
+  door D006 (0.90 m): LiDAR says slide +0.01 m along the wall, opening 0.85 m
+  door D006 (0.90 m): LiDAR says slide +0.00 m along the wall, opening 0.85 m
+  door D013 (1.00 m): LiDAR says slide -0.02 m along the wall, opening 0.92 m
+  door D013 (1.00 m): LiDAR says slide -0.02 m along the wall, opening 0.95 m
+  door D007 (0.95 m): LiDAR says slide -0.02 m along the wall, opening 0.88 m
+  door D007 (0.95 m): LiDAR says slide -0.02 m along the wall, opening 0.90 m
+  door D008 (1.00 m): LiDAR says slide -0.08 m along the wall, opening 0.92 m
+  door D008 (1.00 m): LiDAR says slide -0.08 m along the wall, opening 0.95 m
+  door D009 (0.90 m): LiDAR says slide -0.09 m along the wall, opening 0.83 m
+  door D009 (0.90 m): LiDAR says slide -0.09 m along the wall, opening 0.85 m
+  door D010 (1.00 m): LiDAR says slide -0.11 m along the wall, opening 0.95 m
+  door D015 (1.00 m): LiDAR says slide -0.01 m along the wall, opening 0.94 m
+  step 25/246, 118 s flown, speed 0.44x real time
+  door D011 (0.90 m): LiDAR says slide -0.12 m along the wall, opening 0.83 m
+  door D014 (1.00 m): LiDAR says slide -0.11 m along the wall, opening 0.95 m
+  door D014 (1.00 m): LiDAR says slide -0.12 m along the wall, opening 0.95 m
+  door D011 (0.90 m): LiDAR says slide -0.13 m along the wall, opening 0.86 m
+  door D015 (1.00 m): LiDAR says slide -0.00 m along the wall, opening 0.95 m
+  door D010 (1.00 m): LiDAR says slide -0.14 m along the wall, opening 0.91 m
+  door D000 (1.10 m): LiDAR says slide -0.13 m along the wall, opening 1.05 m
+  door D002 (1.20 m): LiDAR says slide -0.12 m along the wall, opening 1.13 m
+  door D021 (1.20 m): LiDAR says slide -0.09 m along the wall, opening 1.13 m
+  door D021 (1.20 m): LiDAR says slide -0.08 m along the wall, opening 1.16 m
+  step 50/246, 219 s flown, speed 0.43x real time
+  door D026 (0.95 m): LiDAR says slide -0.09 m along the wall, opening 0.87 m
+  door D026 (0.95 m): LiDAR says slide -0.10 m along the wall, opening 0.90 m
+  door D020 (1.00 m): LiDAR says slide -0.08 m along the wall, opening 0.94 m
+  door D020 (1.00 m): LiDAR says slide -0.10 m along the wall, opening 0.94 m
+  door D025 (1.00 m): LiDAR says slide -0.11 m along the wall, opening 0.92 m
+  door D025 (1.00 m): LiDAR says slide -0.09 m along the wall, opening 0.95 m
+  door D019 (1.10 m): LiDAR says slide -0.09 m along the wall, opening 1.03 m
+  door D019 (1.10 m): LiDAR says slide -0.05 m along the wall, opening 1.04 m
+  door D024 (1.20 m): LiDAR says slide -0.08 m along the wall, opening 1.14 m
+  door D024 (1.20 m): LiDAR says slide -0.05 m along the wall, opening 1.13 m
+  door D018 (1.00 m): LiDAR says slide -0.06 m along the wall, opening 0.93 m
+  door D028 (1.00 m): LiDAR says slide -0.09 m along the wall, opening 0.95 m
+  door D027 (1.10 m): LiDAR says slide -0.10 m along the wall, opening 1.03 m
+  door D016 (1.00 m): LiDAR says slide +0.03 m along the wall, opening 0.94 m
+  door D022 (0.95 m): LiDAR says slide +0.02 m along the wall, opening 0.88 m
+  step 75/246, 325 s flown, speed 0.43x real time
+  door D022 (0.95 m): LiDAR says slide +0.05 m along the wall, opening 0.91 m
+  door D017 (1.10 m): LiDAR says slide -0.02 m along the wall, opening 1.05 m
+  door D017 (1.10 m): LiDAR says slide -0.02 m along the wall, opening 1.04 m
+  door D023 (1.20 m): LiDAR says slide -0.05 m along the wall, opening 1.13 m
+  door D023 (1.20 m): LiDAR says slide -0.06 m along the wall, opening 1.15 m
+  door D016 (1.00 m): LiDAR says slide -0.02 m along the wall, opening 0.95 m
+  door D027 (1.10 m): LiDAR says slide -0.09 m along the wall, opening 1.04 m
+  door D028 (1.00 m): LiDAR says slide -0.09 m along the wall, opening 0.94 m
+  door D018 (1.00 m): LiDAR says slide -0.07 m along the wall, opening 0.95 m
+  door D002 (1.20 m): LiDAR says slide -0.10 m along the wall, opening 1.14 m
+  step 100/246, 439 s flown, speed 0.43x real time
+  door D003 (1.20 m): LiDAR says slide -0.10 m along the wall, opening 1.12 m
+  door D034 (1.10 m): LiDAR says slide -0.06 m along the wall, opening 1.04 m
+  door D034 (1.10 m): LiDAR says slide -0.07 m along the wall, opening 1.05 m
+  door D038 (0.90 m): LiDAR says slide -0.08 m along the wall, opening 0.83 m
+  door D038 (0.90 m): LiDAR says slide -0.07 m along the wall, opening 0.86 m
+  door D033 (1.20 m): LiDAR says slide -0.05 m along the wall, opening 1.13 m
+  door D033 (1.20 m): LiDAR says slide -0.04 m along the wall, opening 1.13 m
+  door D037 (0.95 m): LiDAR says slide -0.07 m along the wall, opening 0.88 m
+  door D037 (0.95 m): LiDAR says slide -0.06 m along the wall, opening 0.90 m
+  door D032 (1.00 m): LiDAR says slide -0.04 m along the wall, opening 0.95 m
+  door D032 (1.00 m): LiDAR says slide -0.04 m along the wall, opening 0.95 m
+  door D031 (1.00 m): LiDAR says slide -0.03 m along the wall, opening 0.94 m
+  door D031 (1.00 m): LiDAR says slide -0.04 m along the wall, opening 0.93 m
+  door D036 (0.95 m): LiDAR says slide -0.07 m along the wall, opening 0.88 m
+  door D036 (0.95 m): LiDAR says slide -0.05 m along the wall, opening 0.91 m
+  door D030 (0.95 m): LiDAR says slide -0.06 m along the wall, opening 0.88 m
+  step 125/246, 539 s flown, speed 0.43x real time
+  door D030 (0.95 m): LiDAR says slide -0.04 m along the wall, opening 0.89 m
+  door D029 (1.00 m): LiDAR says slide -0.05 m along the wall, opening 0.95 m
+  door D029 (1.00 m): LiDAR says slide -0.04 m along the wall, opening 0.94 m
+  door D035 (1.20 m): LiDAR says slide -0.07 m along the wall, opening 1.11 m
+  door D035 (1.20 m): LiDAR says slide -0.06 m along the wall, opening 1.15 m
+  door D003 (1.20 m): LiDAR says slide -0.08 m along the wall, opening 1.13 m
+  door D004 (1.10 m): LiDAR says slide -0.12 m along the wall, opening 1.04 m
+  door D041 (1.20 m): LiDAR says slide -0.10 m along the wall, opening 1.13 m
+  door D041 (1.20 m): LiDAR says slide -0.11 m along the wall, opening 1.14 m
+  door D045 (1.10 m): LiDAR says slide -0.13 m along the wall, opening 1.01 m
+  door D045 (1.10 m): LiDAR says slide -0.11 m along the wall, opening 1.05 m
+  step 150/246, 649 s flown, speed 0.43x real time
+  door D040 (1.10 m): LiDAR says slide -0.06 m along the wall, opening 1.03 m
+  door D040 (1.10 m): LiDAR says slide -0.06 m along the wall, opening 1.04 m
+  door D044 (1.10 m): LiDAR says slide -0.09 m along the wall, opening 1.00 m
+  door D044 (1.10 m): LiDAR says slide -0.08 m along the wall, opening 1.04 m
+  door D043 (1.10 m): LiDAR says slide -0.11 m along the wall, opening 1.03 m
+  door D043 (1.10 m): LiDAR says slide -0.12 m along the wall, opening 1.06 m
+  door D042 (0.90 m): LiDAR says slide -0.10 m along the wall, opening 0.80 m
+  door D042 (0.90 m): LiDAR says slide -0.11 m along the wall, opening 0.86 m
+  door D039 (0.95 m): LiDAR says slide -0.10 m along the wall, opening 0.88 m
+  door D039 (0.95 m): LiDAR says slide -0.08 m along the wall, opening 0.89 m
+  door D004 (1.10 m): LiDAR says slide -0.11 m along the wall, opening 1.05 m
+  step 175/246, 776 s flown, speed 0.43x real time
+  door D005 (1.20 m): LiDAR says slide -0.15 m along the wall, opening 1.13 m
+  door D051 (1.20 m): LiDAR says slide -0.11 m along the wall, opening 1.14 m
+  door D051 (1.20 m): LiDAR says slide -0.13 m along the wall, opening 1.14 m
+  door D050 (1.20 m): LiDAR says slide -0.12 m along the wall, opening 1.14 m
+  door D050 (1.20 m): LiDAR says slide -0.12 m along the wall, opening 1.13 m
+  door D055 (1.10 m): LiDAR says slide -0.15 m along the wall, opening 1.02 m
+  door D055 (1.10 m): LiDAR says slide -0.15 m along the wall, opening 1.05 m
+  door D049 (1.20 m): LiDAR says slide -0.09 m along the wall, opening 1.12 m
+  door D049 (1.20 m): LiDAR says slide -0.11 m along the wall, opening 1.12 m
+  door D054 (1.20 m): LiDAR says slide -0.14 m along the wall, opening 1.10 m
+  door D054 (1.20 m): LiDAR says slide -0.12 m along the wall, opening 1.15 m
+  door D048 (1.10 m): LiDAR says slide -0.09 m along the wall, opening 1.05 m
+  door D048 (1.10 m): LiDAR says slide -0.09 m along the wall, opening 1.04 m
+  door D047 (0.90 m): LiDAR says slide -0.08 m along the wall, opening 0.83 m
+  door D047 (0.90 m): LiDAR says slide -0.07 m along the wall, opening 0.85 m
+  door D053 (1.10 m): LiDAR says slide -0.10 m along the wall, opening 1.02 m
+  step 200/246, 882 s flown, speed 0.42x real time
+  door D053 (1.10 m): LiDAR says slide -0.11 m along the wall, opening 1.06 m
+  door D052 (0.90 m): LiDAR says slide -0.09 m along the wall, opening 0.79 m
+  door D052 (0.90 m): LiDAR says slide -0.06 m along the wall, opening 0.86 m
+  door D046 (1.10 m): LiDAR says slide -0.05 m along the wall, opening 1.04 m
+  door D046 (1.10 m): LiDAR says slide -0.05 m along the wall, opening 1.03 m
+  door D005 (1.20 m): LiDAR says slide -0.13 m along the wall, opening 1.14 m
+  step 225/246, 989 s flown, speed 0.43x real time
+  door D000 (1.10 m): LiDAR says slide -0.10 m along the wall, opening 1.04 m
+  door D001 (1.30 m): LiDAR says slide +0.01 m along the wall, opening 1.22 m
+{"name": "val_00", "style": "corridor", "plan": {"steps": 247, "metres": 549, "minutes": 13.3, "clearance": 0.45}, "doors_total": 56, "stairs_total": 4, "doors": 56, "stairs": ["S0 0-1", "S0 1-2", "S0 2-3", "S0 3-4"], "ok": true, "centring": [{"door": "D001", "width": 1.3, "shift_m": 0.02, "why": "ok"}, {"door": "D012", "width": 1.1, "shift_m": 0.017, "why": "ok"}, {"door": "D012", "width": 1.1, "shift_m": 0.008, "why": "ok"}, {"door": "D006", "width": 0.9, "shift_m": 0.008, "why": "ok"}, {"door": "D006", "width": 0.9, "shift_m": 0.003, "why": "ok"}, {"door": "D013", "width": 1.0, "shift_m": -0.022, "why": "ok"}, {"door": "D013", "width": 1.0, "shift_m": -0.017, "why": "ok"}, {"door": "D007", "width": 0.95, "shift_m": -0.018, "why": "ok"}, {"door": "D007", "width": 0.95, "shift_m": -0.017, "why": "ok"}, {"door": "D008", "width": 1.0, "shift_m": -0.077, "why": "ok"}, {"door": "D008", "width": 1.0, "shift_m": -0.079, "why": "ok"}, {"door": "D009", "width": 0.9, "shift_m": -0.094, "why": "ok"}, {"door": "D009", "width": 0.9, "shift_m": -0.087, "why": "ok"}, {"door": "D010", "width": 1.0, "shift_m": -0.108, "why": "ok"}, {"door": "D015", "width": 1.0, "shift_m": -0.008, "why": "ok"}, {"door": "D011", "width": 0.9, "shift_m": -0.123, "why": "ok"}, {"door": "D014", "width": 1.0, "shift_m": -0.109, "why": "ok"}, {"door": "D014", "width": 1.0, "shift_m": -0.117, "why": "ok"}, {"door": "D011", "width": 0.9, "shift_m": -0.129, "why": "ok"}, {"door": "D015", "width": 1.0, "shift_m": -0.004, "why": "ok"}, {"door": "D010", "width": 1.0, "shift_m": -0.137, "why": "ok"}, {"door": "D000", "width": 1.1, "shift_m": -0.128, "why": "ok"}, {"door": "D002", "width": 1.2, "shift_m": -0.123, "why": "ok"}, {"door": "D021", "width": 1.2, "shift_m": -0.09, "why": "ok"}, {"door": "D021", "width": 1.2, "shift_m": -0.078, "why": "ok"}, {"door": "D026", "width": 0.95, "shift_m": -0.093, "why": "ok"}, {"door": "D026", "width": 0.95, "shift_m": -0.101, "why": "ok"}, {"door": "D020", "width": 1.0, "shift_m": -0.08, "why": "ok"}, {"door": "D020", "width": 1.0, "shift_m": -0.103, "why": "ok"}, {"door": "D025", "width": 1.0, "shift_m": -0.109, "why": "ok"}, {"door": "D025", "width": 1.0, "shift_m": -0.086, "why": "ok"}, {"door": "D019", "width": 1.1, "shift_m": -0.088, "why": "ok"}, {"door": "D019", "width": 1.1, "shift_m": -0.052, "why": "ok"}, {"door": "D024", "width": 1.2, "shift_m": -0.077, "why": "ok"}, {"door": "D024", "width": 1.2, "shift_m": -0.053, "why": "ok"}, {"door": "D018", "width": 1.0, "shift_m": -0.057, "why": "ok"}, {"door": "D028", "width": 1.0, "shift_m": -0.086, "why": "ok"}, {"door": "D027", "width": 1.1, "shift_m": -0.097, "why": "ok"}, {"door": "D016", "width": 1.0, "shift_m": 0.033, "why": "ok"}, {"door": "D022", "width": 0.95, "shift_m": 0.025, "why": "ok"}, {"door": "D022", "width": 0.95, "shift_m": 0.047, "why": "ok"}, {"door": "D017", "width": 1.1, "shift_m": -0.015, "why": "ok"}, {"door": "D017", "width": 1.1, "shift_m": -0.018, "why": "ok"}, {"door": "D023", "width": 1.2, "shift_m": -0.052, "why": "ok"}, {"door": "D023", "width": 1.2, "shift_m": -0.061, "why": "ok"}, {"door": "D016", "width": 1.0, "shift_m": -0.019, "why": "ok"}, {"door": "D027", "width": 1.1, "shift_m": -0.091, "why": "ok"}, {"door": "D028", "width": 1.0, "shift_m": -0.093, "why": "ok"}, {"door": "D018", "width": 1.0, "shift_m": -0.07, "why": "ok"}, {"door": "D002", "width": 1.2, "shift_m": -0.101, "why": "ok"}, {"door": "D003", "width": 1.2, "shift_m": -0.099, "why": "ok"}, {"door": "D034", "width": 1.1, "shift_m": -0.061, "why": "ok"}, {"door": "D034", "width": 1.1, "shift_m": -0.067, "why": "ok"}, {"door": "D038", "width": 0.9, "shift_m": -0.081, "why": "ok"}, {"door": "D038", "width": 0.9, "shift_m": -0.074, "why": "ok"}, {"door": "D033", "width": 1.2, "shift_m": -0.055, "why": "ok"}, {"door": "D033", "width": 1.2, "shift_m": -0.041, "why": "ok"}, {"door": "D037", "width": 0.95, "shift_m": -0.07, "why": "ok"}, {"door": "D037", "width": 0.95, "shift_m": -0.059, "why": "ok"}, {"door": "D032", "width": 1.0, "shift_m": -0.043, "why": "ok"}, {"door": "D032", "width": 1.0, "shift_m": -0.044, "why": "ok"}, {"door": "D031", "width": 1.0, "shift_m": -0.031, "why": "ok"}, {"door": "D031", "width": 1.0, "shift_m": -0.039, "why": "ok"}, {"door": "D036", "width": 0.95, "shift_m": -0.071, "why": "ok"}, {"door": "D036", "width": 0.95, "shift_m": -0.053, "why": "ok"}, {"door": "D030", "width": 0.95, "shift_m": -0.056, "why": "ok"}, {"door": "D030", "width": 0.95, "shift_m": -0.036, "why": "ok"}, {"door": "D029", "width": 1.0, "shift_m": -0.045, "why": "ok"}, {"door": "D029", "width": 1.0, "shift_m": -0.041, "why": "ok"}, {"door": "D035", "width": 1.2, "shift_m": -0.067, "why": "ok"}, {"door": "D035", "width": 1.2, "shift_m": -0.057, "why": "ok"}, {"door": "D003", "width": 1.2, "shift_m": -0.085, "why": "ok"}, {"door": "D004", "width": 1.1, "shift_m": -0.12, "why": "ok"}, {"door": "D041", "width": 1.2, "shift_m": -0.099, "why": "ok"}, {"door": "D041", "width": 1.2, "shift_m": -0.107, "why": "ok"}, {"door": "D045", "width": 1.1, "shift_m": -0.127, "why": "ok"}, {"door": "D045", "width": 1.1, "shift_m": -0.11, "why": "ok"}, {"door": "D040", "width": 1.1, "shift_m": -0.065, "why": "ok"}, {"door": "D040", "width": 1.1, "shift_m": -0.061, "why": "ok"}, {"door": "D044", "width": 1.1, "shift_m": -0.095, "why": "ok"}, {"door": "D044", "width": 1.1, "shift_m": -0.077, "why": "ok"}, {"door": "D043", "width": 1.1, "shift_m": -0.108, "why": "ok"}, {"door": "D043", "width": 1.1, "shift_m": -0.119, "why": "ok"}, {"door": "D042", "width": 0.9, "shift_m": -0.1, "why": "ok"}, {"door": "D042", "width": 0.9, "shift_m": -0.109, "why": "ok"}, {"door": "D039", "width": 0.95, "shift_m": -0.097, "why": "ok"}, {"door": "D039", "width": 0.95, "shift_m": -0.084, "why": "ok"}, {"door": "D004", "width": 1.1, "shift_m": -0.112, "why": "ok"}, {"door": "D005", "width": 1.2, "shift_m": -0.151, "why": "ok"}, {"door": "D051", "width": 1.2, "shift_m": -0.109, "why": "ok"}, {"door": "D051", "width": 1.2, "shift_m": -0.127, "why": "ok"}, {"door": "D050", "width": 1.2, "shift_m": -0.119, "why": "ok"}, {"door": "D050", "width": 1.2, "shift_m": -0.124, "why": "ok"}, {"door": "D055", "width": 1.1, "shift_m": -0.15, "why": "ok"}, {"door": "D055", "width": 1.1, "shift_m": -0.147, "why": "ok"}, {"door": "D049", "width": 1.2, "shift_m": -0.094, "why": "ok"}, {"door": "D049", "width": 1.2, "shift_m": -0.107, "why": "ok"}, {"door": "D054", "width": 1.2, "shift_m": -0.137, "why": "ok"}, {"door": "D054", "width": 1.2, "shift_m": -0.123, "why": "ok"}, {"door": "D048", "width": 1.1, "shift_m": -0.088, "why": "ok"}, {"door": "D048", "width": 1.1, "shift_m": -0.093, "why": "ok"}, {"door": "D047", "width": 0.9, "shift_m": -0.077, "why": "ok"}, {"door": "D047", "width": 0.9, "shift_m": -0.07, "why": "ok"}, {"door": "D053", "width": 1.1, "shift_m": -0.103, "why": "ok"}, {"door": "D053", "width": 1.1, "shift_m": -0.108, "why": "ok"}, {"door": "D052", "width": 0.9, "shift_m": -0.087, "why": "ok"}, {"door": "D052", "width": 0.9, "shift_m": -0.065, "why": "ok"}, {"door": "D046", "width": 1.1, "shift_m": -0.046, "why": "ok"}, {"door": "D046", "width": 1.1, "shift_m": -0.049, "why": "ok"}, {"door": "D005", "width": 1.2, "shift_m": -0.134, "why": "ok"}, {"door": "D000", "width": 1.1, "shift_m": -0.098, "why": "ok"}, {"door": "D001", "width": 1.3, "shift_m": 0.012, "why": "ok"}], "flight_s": 1077, "real_time_factor": 0.43, "landed": true, "smallest_gap_m": 0.07, "touched": false, "own_position_error_m": {"typical": 0.128, "worst": 0.315}}
+PASS
+terminate called without an active exception
+timeout: the monitored command dumped core
+FINISHED

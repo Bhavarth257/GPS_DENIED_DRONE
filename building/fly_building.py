@@ -1,11 +1,12 @@
 """Fly the whole tour of a building (every door, every stairwell) and measure how close the drone came to anything.
-   python3 fly_building.py building.json [--look] [--out result.json] [--own] [--hover S] [--steps N] [--stop-at 5,12 --stop-for 45]
+   python3 fly_building.py building.json [--look] [--out result.json] [--own] [--centre] [--hover S] [--steps N] [--stop-at 5,12 --stop-for 45]
 The simulator must be running with --building building.json. --look turns the nose towards the way it flies.
 --hover S: only take off, hold S seconds and land.   --steps N: fly the first N steps, come back the same way and land.
 --stop-at: hover this long after these steps, to see whether the drone keeps its place.
 Without --own the position comes from the simulator ("teleop" check of the building).
 With --own the drone steers by its own position (FAST-LIO2 + floor manager + loop closure, sent by phase3/to_px4.py; simulator started with --own-position).
-The true position is then used only to measure: the clock, the gap to the walls, and to end the test if the estimate is more than 0.6 m wrong."""
+The true position is then used only to measure: the clock, the gap to the walls, and to end the test if the estimate is more than 0.6 m wrong.
+--centre: in front of each door, find the door's middle in the LiDAR scan (phase3/door_finder.py), slide sideways onto it, then go through."""
 import argparse, json, math, os, socket, sys, threading, time
 import numpy as np
 from pymavlink import mavutil
@@ -13,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import layout as L, route as R
 from scipy.spatial.transform import Rotation
 
-ap = argparse.ArgumentParser(); ap.add_argument("building"); ap.add_argument("--look", action="store_true"); ap.add_argument("--out"); ap.add_argument("--own", action="store_true"); ap.add_argument("--hover", type=float, default=0); ap.add_argument("--steps", type=int, default=0); ap.add_argument("--stop-at", default=""); ap.add_argument("--stop-for", type=float, default=45); a = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument("building"); ap.add_argument("--look", action="store_true"); ap.add_argument("--out"); ap.add_argument("--own", action="store_true"); ap.add_argument("--hover", type=float, default=0); ap.add_argument("--steps", type=int, default=0); ap.add_argument("--stop-at", default=""); ap.add_argument("--stop-for", type=float, default=45); ap.add_argument("--centre", action="store_true"); a = ap.parse_args()
 d = json.load(open(a.building)); steps, info = R.Planner(d).tour()
 if a.hover: steps = steps[:1]
 if a.steps:                                         # out and back: a step backwards goes through the same door or stairs
@@ -29,6 +30,13 @@ def listen():
         try: truth.append(json.loads(s.recv(400)))
         except socket.timeout: pass
 threading.Thread(target=listen, daemon=True).start()
+scans = []                                          # newest LiDAR scans (wall clock, message), for --centre
+if a.centre:
+    import rclpy; from sensor_msgs.msg import PointCloud2
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "phase3")); import door_finder as DF
+    rclpy.init(); ros = rclpy.create_node("pilot_doors")
+    def on_scan(msg): scans.append((time.time(), msg)); del scans[:-5]
+    ros.create_subscription(PointCloud2, "/lidar/points", on_scan, 5); spin = threading.Thread(target=rclpy.spin, args=(ros,), daemon=True); spin.start()
 m = mavutil.mavlink_connection("udpin:0.0.0.0:14540"); m.wait_heartbeat(timeout=60); t = time.time()
 while not truth:
     time.sleep(.1)
@@ -110,7 +118,17 @@ try:
     for i, s in enumerate(steps[1:], 1):
         dx, dy = s["p"][0] - at[0], s["p"][1] - at[1]; yaw = (round(math.atan2(dy, dx) / (math.pi / 2)) * math.pi / 2 if "door" in s or "stairs" in s else math.atan2(dy, dx)) if a.look and math.hypot(dx, dy) > .5 else (P.yaw if a.look else 0.0)
         if a.look and "door" in s: P.settle(at, yaw, .06, .12, 12)               # face the doorway first
-        tight = any("door" in q or "stairs" in q for q in steps[i:i + 2]); P.line(at, s["p"], s["v"], yaw, tight); at = s["p"]; assert m.motors_armed(), "motors stopped"
+        goal = s["p"]
+        if a.centre and "door" in s:                                             # measure the door's middle, slide onto it, then go through
+            t = time.time()
+            while sum(w > t for w, _ in scans) < 3 and time.time() - t < 5: P.send(at, yaw=yaw)     # three fresh scans while holding still
+            door = next(q for q in d["doors"] if q["id"] == s["door"]); fresh = [msg for w, msg in scans if w > t][-3:]
+            found, why = DF.find(np.vstack([DF.points(msg) for msg in fresh]), pos(), heading(), door, d["levels"][door["floor"]]) if fresh else (None, "no LiDAR scans")
+            res.setdefault("centring", []).append(dict(door=door["id"], width=door["width"], shift_m=round(found["along"], 3) if found else None, why=why))
+            print(f"  door {door['id']} ({door['width']:.2f} m): " + (f"LiDAR says slide {found['along']:+.2f} m along the wall, opening {found['width']:.2f} m" if found else f"not centred, {why}"), flush=True)
+            if found:
+                dx = np.array([*found["shift"], 0.0]); P.line(at, np.array(at) + dx, .3, yaw, True); at = tuple(np.array(at) + dx); goal = tuple(np.array(goal) + dx)
+        tight = any("door" in q or "stairs" in q for q in steps[i:i + 2]); P.line(at, goal, s["v"], yaw, tight); at = goal; assert m.motors_armed(), "motors stopped"
         if "door" in s: res["doors"].append(s["door"])
         if "stairs" in s: stair[s["stairs"]] = stair.get(s["stairs"], 0) + 1
         if str(i) in a.stop_at.split(","):
@@ -130,3 +148,4 @@ except (RuntimeError, AssertionError) as e:
 if a.own: res["own_position_error_m"] = dict(typical=round(float(np.median(wrong)), 3), worst=round(max(wrong), 3))
 alive = False; np.save(os.path.join(os.path.dirname(os.path.abspath(a.out or "x")), "pilot_log.npy"), np.array(P.log)) if "P" in globals() else None; res["px4_messages"] = notes[-10:]; print(json.dumps({k: v for k, v in res.items() if k != "px4_messages"})); print("PASS" if res["ok"] else "FAIL")
 if a.out: json.dump(res, open(a.out, "w"), indent=1)
+if a.centre: rclpy.shutdown(); spin.join(3)                  # stop the LiDAR thread and wait for it (else Python crashes on exit)

@@ -38,5 +38,13 @@ FAST-LIO2 (LiDAR + motion sensor) is built in `ws/`. It is tested on recorded fl
 | the same live, with loop closure, while the drone flies (FAST-LIO2 must be running; `--no-loops` turns loop closure off) | `python3 floor_manager_node.py`; watch with `rviz2 -d live.rviz --ros-args -p use_sim_time:=true` |
 | test that live program on a recorded flight, in about a minute | `python3 replay_node.py val_00` (`--slip 0.5` adds a sideways slip) |
 | let the drone fly on its own position (no GPS, no compass) | start the simulator with `--own-position`, then FAST-LIO2, `floor_manager_node.py` and `python3 to_px4.py ../building/worlds/val_04.json`; fly with `python3 fly_building.py worlds/val_04.json --own` in `building/` |
+| try other FAST-LIO2 settings on all five recordings, old against new (about 35 min) | `./try_lio_settings.sh fastlio_imu_true.yaml imu`; table in `runs/compare_imu.txt` |
+| check the door finder on a recorded flight (seconds) | `python3 door_finder.py val_00 --error 0.30 --yaw-error 2` |
+| fly through every door's middle, found with the LiDAR | add `--centre` to `fly_building.py ... --own` |
+| build the 3D map from a recorded flight and check it against the real building (a minute) | `python3 mapper.py val_04`; picture `runs/val_04_map.png` |
+| the map live while the drone flies (needs floor_manager_node.py) | `python3 mapper_node.py`; RViz shows the map and the frontiers |
+| check the safety filter with a bad simulated pilot (seconds) | `python3 safety_filter.py val_04` |
+| explore one floor with a simulated drone and LiDAR (a minute) | `python3 explore.py val_04 --floor 1`; picture `runs/val_04_explore_1.png` |
+| explore floor 0 live by itself: map, explorer, safety filter, PX4 (own-position stack running, as above) | `python3 explore_fly.py ../building/worlds/val_04.json --minutes 6` |
 | score with a picture | `python3 eval_lio.py val_04 runs/val_04_lio.csv runs/val_04.png` |
 Settings: `fastlio_x500.yaml`. `ws/src/livox_ros_driver2` holds only two message types FAST-LIO2 needs to compile.

@@ -1,0 +1,12 @@
+took off; exploring floor 0
+  6 s: 33 m2 seen free, 0 goals crossed off, filter stepped in 0 times
+  36 s: 95 m2 seen free, 3 goals crossed off, filter stepped in 753 times
+  66 s: 161 m2 seen free, 5 goals crossed off, filter stepped in 1169 times
+  96 s: 251 m2 seen free, 6 goals crossed off, filter stepped in 1614 times
+  126 s: 284 m2 seen free, 6 goals crossed off, filter stepped in 1698 times
+  156 s: 328 m2 seen free, 7 goals crossed off, filter stepped in 2068 times
+no frontier left
+flying home
+{"name": "val_04", "ok": true, "landed": true, "smallest_gap_m": 0.013, "touched": false, "floor0_seen": 0.937, "explore_s": 156, "filter_interventions": 2433, "own_position_error_m": {"typical": 0.094, "worst": 0.133}, "px4": []}
+PASS
+FINISHED

@@ -45,7 +45,7 @@ print("PASS: every floor under 0.3 m" if all(v['ate'] < 0.3 for v in res.values(
 print(f"whole flight: mean {err.mean():.3f} m, worst {err.max():.3f} m at t={E[err.argmax(),0]:.0f} s, end {err[-1]:.3f} m, worst heading error {yaw_err.max():.2f} deg")
 print(f"best-fit ATE (papers' number, for comparison): {ate:.3f} m;  drift per 100 m flown: {100 * err[-1] / dist:.2f} m")
 gaps = np.diff(E[:, 0]); print(f"largest gap between poses: {gaps.max():.2f} s" + ("  (FAST-LIO2 fell behind or lost scans)" if gaps.max() > 0.5 else ""))
-json.dump(dict(name=name, floors=res, mean=float(err.mean()), worst=float(err.max()), end=float(err[-1]), ate=float(ate), metres=float(dist), passed=bool(all(v['ate'] < 0.3 for v in res.values())), worst_moment_under_0_3=bool(err.max() < 0.3)), open(est_csv[:-4] + "_score.json", "w"), indent=1)
+json.dump(dict(name=name, floors=res, mean=float(err.mean()), worst=float(err.max()), end=float(err[-1]), ate=float(ate), metres=float(dist), passed=bool(all(v['ate'] < 0.3 for v in res.values())), worst_moment_under_0_3=bool(err.max() < 0.3), side=float(herr.max()), height=float(verr.max()), gap=float(gaps.max())), open(est_csv[:-4] + "_score.json", "w"), indent=1)
 if len(sys.argv) > 3:
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
     f, a = plt.subplots(2, 1, figsize=(11, 7)); t = E[:, 0] - E[0, 0]
