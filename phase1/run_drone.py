@@ -10,6 +10,7 @@ ap.add_argument("--model", choices=["x500", "iris"], default="x500")
 ap.add_argument("--world", choices=["plane", "room"], default="plane", help="room = 8 x 6 x 3 m test room with known sizes")
 ap.add_argument("--building", help="building JSON made by building/generate.py; its .usd file must be next to it")
 ap.add_argument("--sensors", action="store_true", help="add LiDAR, RGB-D camera, IMU and rangefinder and publish them to ROS 2")
+ap.add_argument("--own-position", action="store_true", help="PX4 gets no GPS and no compass; it waits for the position from phase3/to_px4.py")
 ap.add_argument("--photo", help="save viewport pictures to this folder every 5 simulated seconds")
 ap.add_argument("--headless", action="store_true")
 ap.add_argument("--width", type=int, default=640, help="picture width; 640 ran at 1.2x real time on the RTX 3050 laptop, 1280 at 0.25x")
@@ -18,6 +19,7 @@ ap.add_argument("--seconds", type=float, default=0, help="stop after N wall-cloc
 ap.add_argument("--px4", default=os.path.expanduser("~/indoor_drone/sim/PX4-Autopilot-1.14.3"))
 ap.add_argument("--log", default=os.path.expanduser("~/indoor_drone/phase1/logs/truth.csv"))
 args = ap.parse_args()
+if args.own_position: os.environ["PX4_OWN_POSITION"] = "1"      # read by our PX4 airframe file
 
 from isaacsim import SimulationApp
 # Crash reporter off: it uploads memory dumps to NVIDIA by default.

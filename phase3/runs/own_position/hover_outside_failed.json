@@ -1,0 +1,27 @@
+{
+ "name": "val_04",
+ "style": "open",
+ "plan": {
+  "steps": 154,
+  "metres": 443,
+  "minutes": 9.6,
+  "clearance": 0.45
+ },
+ "doors_total": 27,
+ "stairs_total": 8,
+ "doors": 0,
+ "stairs": [],
+ "ok": false,
+ "error": "own position is 0.60 m wrong ([-0.05, 0.6, -0.02]): test ended",
+ "smallest_gap_m": 2.394,
+ "where": [
+  -2.82,
+  5.71,
+  1.2
+ ],
+ "own_position_error_m": {
+  "typical": 0.121,
+  "worst": 0.602
+ },
+ "px4_messages": []
+}

@@ -1,0 +1,39 @@
+{
+ "name": "val_00",
+ "style": "corridor",
+ "plan": {
+  "steps": 247,
+  "metres": 549,
+  "minutes": 13.3,
+  "clearance": 0.45
+ },
+ "doors_total": 56,
+ "stairs_total": 4,
+ "doors": 5,
+ "stairs": [],
+ "ok": false,
+ "stops": [
+  {
+   "step": 9,
+   "at": [
+    5.0,
+    7.6,
+    1.3
+   ],
+   "moved_m": 0.029,
+   "position_drift_m": 0.016
+  }
+ ],
+ "error": "1.00 m away from where it should be",
+ "smallest_gap_m": -0.041,
+ "where": [
+  10.34,
+  6.28,
+  1.12
+ ],
+ "own_position_error_m": {
+  "typical": 0.081,
+  "worst": 0.316
+ },
+ "px4_messages": []
+}

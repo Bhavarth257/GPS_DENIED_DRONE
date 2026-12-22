@@ -7,7 +7,7 @@ Publishes:   /drone/odom          the best position: height from the floor manag
              /drone/path          route with the floor manager only (green in RViz)
              /drone/path_closed   route with loop closure too (blue); the whole route moves when a loop is closed
              /drone/floor         floor number; 0 is where the drone took off
-The corrections are in floor_manager.py and loop_closure.py. This file only connects them to ROS 2.
+The corrections are in floor_manager.py, hover_hold.py and loop_closure.py. This file only connects them to ROS 2.
 /ground_truth/odom is read for ONE reason: to print how far off we are. It never goes into the correction. A real drone would not have it."""
 import argparse
 from bisect import bisect_left, bisect_right
@@ -21,6 +21,7 @@ from scipy.spatial.transform import Rotation as R
 from sensor_msgs.msg import PointCloud2, Range
 from std_msgs.msg import Int32
 from floor_manager import FloorManager
+from hover_hold import HoverHold
 from loop_closure import LoopCloser, wrap
 
 secs = lambda h: h.stamp.sec + h.stamp.nanosec * 1e-9
@@ -32,7 +33,7 @@ class FloorManagerNode(Node):
         super().__init__("floor_manager")
         self.fm, self.floor, self.shown, self.start = FloorManager(), None, 0.0, None
         self.ranges, self.truth = deque(maxlen=9000), deque(maxlen=9000)       # last 3 minutes of (time, value), in case FAST-LIO2 falls behind
-        self.lc, self.waiting, self.shown_poses = LoopCloser() if loops else None, deque(maxlen=600), []   # waiting: positions whose LiDAR points have not come yet
+        self.hold, self.lc, self.waiting, self.shown_poses = HoverHold() if loops else None, LoopCloser() if loops else None, deque(maxlen=600), []   # waiting: positions whose LiDAR points have not come yet
         self.path, self.csv = Path(), open(csv, "w") if csv else None
         if self.csv: self.csv.write("t,x,y,z,qx,qy,qz,qw\n")
         self.odom_pub = self.create_publisher(Odometry, "/drone/odom", 20)
@@ -57,8 +58,9 @@ class FloorManagerNode(Node):
     def on_lio(self, m):
         t, p, q = secs(m.header), m.pose.pose.position, m.pose.pose.orientation; quat = [q.x, q.y, q.z, q.w]
         lean = R.from_quat(quat).apply([0, 0, 1.0])[2]                         # 1 = level
-        raw = np.array([p.x, p.y, p.z]); z, floor = self.fm.update(t, p.x, p.y, p.z, lean, self.range_at(t)); z = float(z)
-        self.waiting.append((t, raw, quat, z, floor))
+        lio, lio_q = np.array([p.x, p.y, p.z]), quat; raw, quat = self.hold.apply(lio, quat) if self.hold else (lio, quat)
+        z, floor = self.fm.update(t, p.x, p.y, p.z, lean, self.range_at(t)); z = float(z)
+        self.waiting.append((t, raw, quat, z, floor, lio))
         x, y, turn = self.lc.correct(raw, quat) if self.lc else (raw[0], raw[1], 0.0)
         p.x, p.y, p.z = float(x), float(y), z; best = (R.from_euler("z", turn) * R.from_quat(quat)).as_quat(); q.x, q.y, q.z, q.w = map(float, best)
         self.odom_pub.publish(m)
@@ -71,7 +73,7 @@ class FloorManagerNode(Node):
         self.shown = t; fixed = np.array([raw[0], raw[1], z])
         self.path.header = m.header; self.path.poses.append(self.pose_at(m.header, fixed)); self.path_pub.publish(self.path)
         if self.lc and self.lc.t: self.shown_poses.append((fixed, len(self.lc.t) - 1)); self.show_closed(m.header)
-        self.score(t, raw, fixed, np.array([x, y, z]), quat)
+        self.score(t, lio, np.array([lio[0], lio[1], z]), np.array([x, y, z]), lio_q)
 
     @staticmethod
     def pose_at(header, xyz):
@@ -88,10 +90,18 @@ class FloorManagerNode(Node):
         t = secs(m.header)
         while self.waiting and self.waiting[0][0] < t - 0.001: self.waiting.popleft()
         if not self.waiting or abs(self.waiting[0][0] - t) > 0.001: return
-        _, p, q, z, floor = self.waiting[0]
-        if floor is None or not self.lc.wants(p, q): return
+        _, p, q, z, floor, lio = self.waiting[0]
+        if floor is None: return
+        hover, key = self.hold.wants(t, p), self.lc.wants(p, q)
+        if not hover and not key: return
         at = {f.name: f.offset for f in m.fields}; a = np.frombuffer(bytes(m.data), np.dtype(dict(names=["x", "y", "z"], formats=["<f4"] * 3, offsets=[at[c] for c in "xyz"], itemsize=m.point_step)))
-        scan = R.from_quat(q).inv().apply(np.column_stack([a["x"], a["y"], a["z"]]).astype(float) - p); far = np.linalg.norm(scan, axis=1); scan = scan[(far > 0.4) & (far < 30)]     # as seen from the drone
+        scan = np.column_stack([a["x"], a["y"], a["z"]]).astype(float) - lio; far = np.linalg.norm(scan, axis=1); scan = scan[(far > 0.4) & (far < 30)]
+        turn = self.hold.fix[2]; scan[:, :2] = scan[:, :2] @ np.array([[np.cos(turn), np.sin(turn)], [-np.sin(turn), np.cos(turn)]])     # turned like the position
+        if hover:
+            slid = self.hold.look(t, p, scan + p)
+            if slid > 0.05: self.get_logger().info(f"--- hovering: FAST-LIO2 slid {100 * slid:.0f} cm, taken out")
+        if not key: return
+        scan = R.from_quat(q).inv().apply(scan)                                # as seen from the drone
         f = self.fm.floors[floor]; before = np.array(self.lc.correct(p, q)[:2])
         if self.lc.add(t, p, q, z, floor, f.level, (f.b, f.c), scan):
             j = self.lc.loops[-1][0]; moved = np.hypot(*(np.array(self.lc.correct(p, q)[:2]) - before))

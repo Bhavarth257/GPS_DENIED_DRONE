@@ -238,6 +238,32 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 - **Biggest corrections:** 7 to 9 cm each, on the way down, when the drone came back to floors 3, 2 and 0.
 - **Still open:** one building flown live so far (the other four only from recordings), and the pilot does not use this position yet.
 
+### 32. In front of a flat wall, the drone slides while hovering
+- **Problem:** in the first hover on its own position (no GPS, no compass), FAST-LIO2 slid 0.41 m along the front wall in about 15 s. Towards the wall it stayed within 2 cm. Later hovers slid up to 1 m. It is random: some hovers are fine.
+- **Cause:** one long flat wall looks the same when you slide along it, so little fixes the position in that direction. Then it gets worse by itself: the position slides, the drone flies after it, and that movement confuses FAST-LIO2 more.
+- **Tried first, did not work:** comparing each scan with scans from a few metres back (worse than FAST-LIO2: 8 cm error per step against 2-3 cm, because the new scan shows walls the old one never saw), and using loop closure every few seconds (nearly every match refused, because it compared with one thin scan from another height). One good hover made this look fixed; two more showed it was not. **Lesson: a random fault needs several tests.**
+- **Solution** (`phase3/hover_hold.py`): after 4 s in one place, join five scans as an "anchor". Twice a second, slide the newest scan onto the anchor and take the slide off. From the same spot the view is the same, so window and door frames show the position along the wall to about 4 mm. The anchor is dropped when the height changes by 15 cm; keeping it during take-off and landing gave errors of 10-14 cm.
+- **Result, recorded hover with a slide added:** 0.60 m slow slide leaves 0.03 m, 0.50 m in 5 s leaves 0.09 m. The five recorded tours are not changed.
+
+- **Live result:** outside, in front of the flat wall, it is still not safe to hover for long: of two hovers in a row, the first was good and the second failed during take-off, where there is no anchor yet. Drone and position swung left and right together, 3.6 s per swing, growing. **Inside it is solid:** six stops of 45 s (lab, hall, stair landing, storage, near a wall, lounge) each moved less than 5 cm.
+- **Rule until this is solved:** take off and go straight inside; do not hover or practise take-offs in front of the wall.
+
+### 33. The drone flies on its own position: no GPS, no compass
+- **What we built:** `phase3/to_px4.py` sends our position (FAST-LIO2 + floor manager + loop closure) to PX4 ten times a second. `./start.sh ... --own-position` switches GPS and compass off inside PX4. `fly_building.py --own` steers by PX4's position; the true position only measures.
+- **Problem: jumps.** When a loop closes, our position jumps by up to 9 cm in one step, and the drone would lurch. Solution: PX4 gets FAST-LIO2's smooth movement, and the correction is let in at no more than 0.25 m/s.
+- **Problem: PX4 1.14 ignores positions labelled "LIDAR"** ("estimator_type 7 unsupported"). We label them VISION; for PX4 it only means "position from outside".
+- **Result on val_04:** the full tour passed twice, 27 of 27 doors and all 8 stairs, nothing touched. Own position typically 0.10-0.11 m wrong, worst 0.41 m (first flight) and 0.26 m (second). PX4 runs only 17-19 ms behind the truth.
+- **Still weak:**
+  - **Doors:** the smallest gap was 2.9 cm, then 1.1 cm, always in doors 0.90-1.00 m wide. The position is 5-12 cm wrong and the flying about 5 cm off, to the same side. A 0.90 m door leaves 15 cm beside the propellers. The drone must look at the door frame and centre itself (safety filter).
+  - **Stairs:** the height is up to 0.39 m wrong for some seconds on the upper stairs.
+
+### 34. Crash in the corridor building: the position slips along the corridor (open)
+- **Test:** val_00 (corridor style), flying on our own position. The drone hit the frame of door D008 (1.00 m wide) after about 2 minutes. The test then ended itself. **This building fails.**
+- **Cause:** the position had slipped 0.26 m along the corridor, so the drone aimed beside the door. Smooth corridor walls say little about how far along it the drone is. The recorded val_00 flight had the same slip (0.2 m in the first minute), but there the pilot steered by the true position, so nothing happened.
+- **Why loop closure does not help:** on the first way through a corridor there is no older scan to compare with.
+- **Tried:** FAST-LIO2 was told our motion sensor is far noisier than it is (gyroscope variance 0.1; the real one is about 0.00003). With values close to the real noise (`acc_cov 0.004`, `gyr_cov 0.0001`), the worst slip in the first 89 s of the recording went from 0.17 to 0.10 m. Better, not solved, and only one run each, so the settings are **not changed yet**.
+- **Next:** (1) test these settings on all five recordings, (2) let the drone find the door opening with its LiDAR and fly through its middle, so that a position error of 10-25 cm no longer matters.
+
 ---
 
 ## Problems found in the plan itself

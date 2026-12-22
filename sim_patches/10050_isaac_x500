@@ -31,3 +31,15 @@ param set-default PWM_MAIN_FUNC4 104
 
 # 2.064 kg needs about 770 rad/s per motor; Pegasus maps u to 1000*u + 100
 param set-default MPC_THR_HOVER 0.67
+
+# Position from FAST-LIO2 (phase3/to_px4.py) instead of GPS and compass: ./start.sh x500 --own-position
+if [ -n "$PX4_OWN_POSITION" ]
+then
+	param set-default EKF2_GPS_CTRL 0
+	param set-default EKF2_MAG_TYPE 5
+	param set-default EKF2_EV_CTRL 11
+	param set-default EKF2_HGT_REF 3
+	param set-default EKF2_EV_DELAY 20
+	param set-default EKF2_EVP_NOISE 0.03
+	param set-default EKF2_EVA_NOISE 0.02
+fi
