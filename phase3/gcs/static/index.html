@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drone command center</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0f1216; --panel:#171b21; --line:#262c35; --text:#d9dee5; --dim:#8a94a3; --accent:#4fa3ff; --ok:#3ecf8e; --warn:#f5b041; --bad:#ff5c5c; --cyan:#3fd0e0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  header { display:flex; align-items:center; gap:14px; padding:8px 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:15px; margin:0 8px 0 0; font-weight:600; letter-spacing:.2px; }
+  select, button, input { font:inherit; color:var(--text); background:#1f252d; border:1px solid var(--line); border-radius:6px; padding:5px 10px; }
+  button { cursor:pointer; } button:hover { border-color:#3a4452; } button:disabled { opacity:.4; cursor:default; }
+  button.primary { background:#1d3b5c; border-color:#2a5585; } button.danger { background:#4a1f24; border-color:#7a2f37; }
+  button.on { background:#1f4d3a; border-color:var(--ok); }
+  .dots { display:flex; gap:8px; color:var(--dim); font-size:11px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#3a4150; margin-right:3px; vertical-align:middle; }
+  .dot.on { background:var(--ok); }
+  .grow { flex:1; }
+  .bar { width:90px; height:8px; background:#2a303a; border-radius:4px; overflow:hidden; display:inline-block; vertical-align:middle; }
+  .bar > div { height:100%; width:0; background:var(--ok); transition:width .3s; }
+  main { flex:1; display:grid; grid-template-columns: minmax(0,1.55fr) minmax(360px,1fr); gap:10px; padding:10px; min-height:0; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; display:flex; flex-direction:column; min-height:0; }
+  .panel h2 { font-size:12px; font-weight:600; color:var(--dim); text-transform:uppercase; letter-spacing:.6px; margin:0; padding:8px 10px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:8px; }
+  .panel h2 .grow { flex:1; }
+  #mapPanel { min-height:0; }
+  #mapWrap { position:relative; flex:1; min-height:0; }
+  #map { position:absolute; inset:0; width:100%; height:100%; cursor:grab; }
+  .tabs button { padding:3px 9px; font-size:12px; } .tabs button.sel { background:#1d3b5c; border-color:var(--accent); }
+  label.tog { color:var(--dim); font-size:12px; text-transform:none; letter-spacing:0; font-weight:400; display:flex; align-items:center; gap:4px; cursor:pointer; }
+  #legend { position:absolute; left:10px; bottom:10px; background:rgba(15,18,22,.85); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11px; color:var(--dim); }
+  #legend span { display:inline-block; width:10px; height:10px; margin:0 4px 0 8px; vertical-align:middle; border-radius:2px; }
+  #side { display:flex; flex-direction:column; gap:10px; min-height:0; }
+  #camWrap { position:relative; background:#000; aspect-ratio:16/9; border-radius:0 0 8px 8px; overflow:hidden; }
+  #cam { width:100%; height:100%; object-fit:contain; display:block; }
+  #camInfo { position:absolute; right:8px; top:6px; font-size:11px; color:#cfd6df; background:rgba(0,0,0,.5); padding:2px 6px; border-radius:4px; }
+  #camLost { position:absolute; inset:0; display:none; align-items:center; justify-content:center; color:var(--warn); font-size:14px; background:rgba(0,0,0,.55); }
+  .controls { padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .row > button { flex:1; }
+  #keys { color:var(--dim); font-size:11px; }
+  kbd { background:#252c36; border:1px solid #333c49; border-bottom-width:2px; border-radius:4px; padding:0 4px; font:11px monospace; color:var(--text); }
+  kbd.down { background:var(--accent); color:#000; }
+  #cmd { flex:1; }
+  #people { overflow:auto; padding:6px; display:flex; flex-direction:column; gap:6px; flex:1; min-height:60px; }
+  .person { border:1px solid var(--line); border-radius:6px; overflow:hidden; cursor:pointer; background:#1b2027; display:flex; flex:0 0 auto; }
+  .person:hover { border-color:var(--bad); }
+  .person img { width:120px; height:68px; display:block; object-fit:cover; background:#000; flex:0 0 auto; }
+  .person div { padding:4px 6px; font-size:11px; color:var(--dim); } .person b { color:var(--text); }
+  footer { display:grid; grid-template-columns: minmax(0,1.55fr) minmax(360px,1fr); gap:10px; padding:0 10px 10px; height:190px; }
+  #status { display:grid; grid-template-columns: repeat(4, 1fr); gap:6px 14px; padding:10px; align-content:start; }
+  .kv { display:flex; flex-direction:column; } .kv span:first-child { color:var(--dim); font-size:11px; } .kv span:last-child { font-size:14px; font-variant-numeric:tabular-nums; }
+  #mission { grid-column: 1 / -1; color:var(--accent); min-height:18px; }
+  #log { overflow:auto; padding:6px 10px; font:12px/1.5 ui-monospace, monospace; flex:1; }
+  #log .t { color:#5d6878; margin-right:6px; }
+  .k-reply { color:#a9d1ff; } .k-operator { color:#e6e6e6; } .k-error, .k-warning { color:var(--bad); } .k-done, .k-landed, .k-takeoff { color:var(--ok); }
+  .k-person { color:#ff9b9b; } .k-stack { color:var(--warn); } .k-px4 { color:#9aa5b5; } .k-look, .k-command { color:#7f8a9a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Indoor search drone · command center</h1>
+  <select id="building" title="building"></select>
+  <button id="start" class="primary">Start stack</button>
+  <button id="stop" class="danger">Stop</button>
+  <div class="dots" id="dots"></div>
+  <div class="grow"></div>
+  <div title="radio link between the drone and this station">Link <span class="bar"><div id="linkBar"></div></span> <span id="linkText" style="color:var(--dim)">-</span></div>
+  <div style="color:var(--dim)">sim <span id="simSpeed">-</span></div>
+</header>
+
+<main>
+  <section class="panel" id="mapPanel">
+    <h2>Live map <span class="tabs" id="tabs"></span><span class="grow"></span>
+      <label class="tog"><input type="checkbox" id="follow" checked> follow drone</label>
+      <label class="tog" title="simulation only: the simulator's true position"><input type="checkbox" id="truth"> true position</label>
+      <label class="tog" title="simulation only: where the people really are"><input type="checkbox" id="real"> real people</label>
+    </h2>
+    <div id="mapWrap"><canvas id="map"></canvas>
+      <div id="legend"><span style="background:#e1e4e8"></span>free<span style="background:#282c34;border:1px solid #555"></span>wall<span style="background:var(--cyan);border-radius:50%"></span>frontier<span style="background:var(--bad);border-radius:50%"></span>person<span style="background:var(--accent)"></span>drone &amp; path</div>
+    </div>
+  </section>
+
+  <div id="side">
+    <section class="panel">
+      <h2>Camera · YOLO <span class="grow"></span><span id="camRate" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div id="camWrap"><img id="cam" alt=""><div id="camInfo"></div><div id="camLost">no picture: weak link or stack not running</div></div>
+    </section>
+    <section class="panel">
+      <h2>Control <span class="grow"></span><span id="modeBadge" style="text-transform:none;letter-spacing:0;color:var(--accent)"></span></h2>
+      <div class="controls">
+        <div class="row">
+          <button data-cmd="take off">Take off</button><button data-cmd="hold">Hold</button>
+          <button data-cmd="go home">Go home</button><button data-cmd="land" class="danger">Land</button>
+        </div>
+        <div class="row">
+          <select id="auto" style="flex:1">
+            <option value="search the building">Autonomous: search the building</option>
+            <option value="floor">Autonomous: search one floor</option>
+            <option value="explore this floor">Autonomous: explore this floor (frontiers)</option>
+          </select>
+          <select id="autoFloor" title="floor"></select>
+          <button id="go" class="primary" style="flex:0 0 auto">Start</button>
+        </div>
+        <div class="row">
+          <button id="teleop" style="flex:0 0 auto">Teleop</button>
+          <span id="keys"><kbd>W</kbd><kbd>S</kbd> fwd/back <kbd>A</kbd><kbd>D</kbd> sideways <kbd>Q</kbd><kbd>E</kbd> turn <kbd>R</kbd><kbd>F</kbd> up/down <kbd>Space</kbd> hold</span>
+        </div>
+        <div class="row"><input id="cmd" placeholder="Command, e.g. search floor 2   (the VLA will read these in Phase 4)" autocomplete="off"><button id="send" style="flex:0 0 auto">Send</button></div>
+      </div>
+    </section>
+    <section class="panel" style="flex:1; min-height:0">
+      <h2>People found <span class="grow"></span><span id="peopleCount" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div id="people"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <section class="panel"><h2>Status</h2>
+    <div id="status">
+      <div class="kv"><span>mode</span><span id="sMode">-</span></div>
+      <div class="kv"><span>floor · height</span><span id="sFloor">-</span></div>
+      <div class="kv"><span>position (building)</span><span id="sPos">-</span></div>
+      <div class="kv"><span>speed</span><span id="sSpeed">-</span></div>
+      <div class="kv"><span>battery (simulated)</span><span><span class="bar"><div id="batBar"></div></span> <span id="sBat">-</span></span></div>
+      <div class="kv"><span>map seen (this floor)</span><span id="sSeen">-</span></div>
+      <div class="kv"><span>radio</span><span id="sRadio">-</span></div>
+      <div class="kv"><span>own position error</span><span id="sErr" title="simulation only">-</span></div>
+      <div id="mission"></div>
+    </div>
+  </section>
+  <section class="panel"><h2>Mission log</h2><div id="log"></div></section>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

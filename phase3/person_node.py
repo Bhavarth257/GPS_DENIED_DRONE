@@ -6,18 +6,20 @@ Listens to:  /camera/color/image_raw, /camera/aligned_depth_to_color/image_raw  
              /ground_truth/odom                                                 the simulator's true position: only to measure
 Publishes:   /people/image     the colour picture with YOLO's boxes (RViz "Image" display)
              /people/markers   people found: red = found, grey = seen once or twice so far (RViz "MarkerArray" display)
+             /drone/video          the boxed picture as JPEG, for the ground station (through the radio, building/link_model.py)
+             /drone/person_report  each person found, with a small picture, and their better position after every 10 more sightings
 Every sighting is placed twice: with our own position (what the real drone would do) and with the true position
 (to see how much of the error is the camera and how much is our position). Both trackers are saved with --out;
 score_people.py compares them with where the people really are. The building file gives the offset from our position's
 frame to the building frame (the start mark), the same as explore_fly.py."""
-import argparse, array, json, os, threading, time
+import argparse, array, base64, json, os, threading, time
 from collections import deque
 import cv2, numpy as np, rclpy
 from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from scipy.spatial.transform import Rotation, Slerp
-from sensor_msgs.msg import Image
-from std_msgs.msg import Float32, Int32
+from sensor_msgs.msg import CompressedImage, Image
+from std_msgs.msg import Float32, Int32, String
 from visualization_msgs.msg import Marker, MarkerArray
 import person_finder as PF
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -53,6 +55,7 @@ class PersonNode:
         n.create_subscription(Float32, "/drone/floor_height", lambda m: setattr(self, "level", m.data), 5)
         n.create_subscription(Image, "/camera/color/image_raw", self.on_rgb, 5)
         n.create_subscription(Image, "/camera/aligned_depth_to_color/image_raw", self.on_depth, 5)
+        self.video_pub = n.create_publisher(CompressedImage, "/drone/video", 2); self.report_pub = n.create_publisher(String, "/drone/person_report", 10); self.reported = {}
         self.img_pub = n.create_publisher(Image, "/people/image", 2); self.mk_pub = n.create_publisher(MarkerArray, "/people/markers", 2)
         if out: os.makedirs(os.path.splitext(out)[0] + "_views", exist_ok=True)
         self.run = True; self.worker = threading.Thread(target=self.work, daemon=True); self.worker.start()
@@ -89,14 +92,25 @@ class PersonNode:
             try: self.process(*pair)
             except Exception as e: self.node.get_logger().error(f"picture skipped: {e!r}")
 
+    def video(self, view, stamp):
+        """The picture for the ground station, small enough for the radio (about 25 kB); the radio drops it when the link is weak."""
+        ok, jpg = cv2.imencode(".jpg", view, [cv2.IMWRITE_JPEG_QUALITY, 55])
+        m = CompressedImage(format="jpeg"); m.header.stamp = stamp; m.data = array.array("B", jpg.tobytes()); self.video_pub.publish(m)
+
+    def report(self, p, view=None):
+        """A person found (with a small picture), or a better position for one: to the ground station through the radio."""
+        x, y = PF.Tracker.position(p); r = dict(id=p["id"], floor=p["floor"], x=round(float(x), 2), y=round(float(y), 2), sightings=len(p["xy"]), best_conf=round(max(p["conf"]), 2), t=round(p["t"][-1], 1))
+        if view is not None: ok, jpg = cv2.imencode(".jpg", cv2.resize(view, (320, 180)), [cv2.IMWRITE_JPEG_QUALITY, 70]); r["jpg"] = base64.b64encode(jpg.tobytes()).decode()
+        self.report_pub.publish(String(data=json.dumps(r))); self.reported[p["id"]] = len(p["xy"])
+
     def process(self, c, dm):
         t = secs(c.header); self.frames += 1
-        if self.floor is None or self.level is None: return self.skip("no floor yet")
-        own, true = pose_at(self.odom, t, self.off), pose_at(self.gt, t, np.zeros(3))
-        if own is None: return self.skip("no own position at picture time")
-        level = self.level + self.off[2]; floor = self.floor
-        if abs(own[0][2] - level - FLY) > 0.4: return self.skip("not at flight height")
         rgb = np.frombuffer(bytes(c.data), np.uint8).reshape(c.height, c.width, 3)
+        if self.floor is None or self.level is None: self.video(rgb[..., ::-1], c.header.stamp); return self.skip("no floor yet")
+        own, true = pose_at(self.odom, t, self.off), pose_at(self.gt, t, np.zeros(3))
+        if own is None: self.video(rgb[..., ::-1], c.header.stamp); return self.skip("no own position at picture time")
+        level = self.level + self.off[2]; floor = self.floor
+        if abs(own[0][2] - level - FLY) > 0.4: self.video(rgb[..., ::-1], c.header.stamp); return self.skip("not at flight height")
         depth = np.frombuffer(bytes(dm.data), "<u2").reshape(dm.height, dm.width) / 1000.0
         s = time.perf_counter(); boxes = self.det(rgb); self.cost.append(time.perf_counter() - s)
         view = rgb[..., ::-1].copy()
@@ -111,10 +125,13 @@ class PersonNode:
                 if true is not None:
                     rt, _ = PF.locate(b, depth, *true, self.levels[floor])
                     if rt: self.true.add(floor, rt["xy"], b[4], t); entry["true"] = [round(float(v), 3) for v in rt["xy"]]
+                if self.own.found(p) and p["id"] not in self.reported: self.report(p, view)
+                elif p["id"] in self.reported and len(p["xy"]) >= self.reported[p["id"]] + 10: self.report(p)    # a better position after 10 more sightings
                 if self.out and self.own.found(p) and p["id"] not in self.saved:       # one picture of each person found, for the operator
                     self.saved.add(p["id"]); cv2.imwrite(f"{os.path.splitext(self.out)[0]}_views/person_{p['id']}.jpg", view)
                     self.node.get_logger().info(f"FOUND person {p['id']} on floor {floor} at x {PF.Tracker.position(p)[0]:.2f}, y {PF.Tracker.position(p)[1]:.2f} ({r['dist']:.1f} m away)")
             self.log.append(entry)
+        self.video(view, c.header.stamp)
         out = Image(height=c.height, width=c.width, encoding="bgr8", step=c.width * 3); out.header = c.header; out.data = array.array("B", view.tobytes()); self.img_pub.publish(out)
         if self.frames % 6 == 0: self.markers(c.header.stamp)
 

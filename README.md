@@ -49,5 +49,7 @@ FAST-LIO2 (LiDAR + motion sensor) is built in `ws/`. It is tested on recorded fl
 | find people with the camera while the drone flies (YOLO + depth; needs floor_manager_node.py) | `python3 person_node.py ../building/worlds/val_04.json --out runs/person/val_04.json`; RViz shows the boxes and the people found |
 | search the building: turn once on look spots in every room so the camera sees it all | add `--search 10` to `fly_building.py ... --own --centre` (10 = simulated seconds per turn) |
 | score the people found against where they really are (gate: median error under 0.5 m) | `python3 score_people.py runs/person/val_04.json` (`--retrack` tries tracker settings on the saved sightings) |
+| **command center** (GCS v1) in the browser: start/stop the whole stack, live camera with YOLO boxes, live map of every floor, people found, radio link, mission log; buttons, text commands, teleop keys | `python3 gcs/server.py`, open http://localhost:8080 (ROS and `../ws/install/setup.bash` sourced first) |
+| the drone's onboard commander alone (mission manager: take off, hold, teleop, search, explore, go home, land; started by the command center) | `python3 commander.py ../building/worlds/val_04.json`; commands as JSON text on `/drone/command` |
 | score with a picture | `python3 eval_lio.py val_04 runs/val_04_lio.csv runs/val_04.png` |
 Settings: `fastlio_x500.yaml`. `ws/src/livox_ros_driver2` holds only two message types FAST-LIO2 needs to compile.

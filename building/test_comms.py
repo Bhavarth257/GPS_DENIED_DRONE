@@ -25,7 +25,8 @@ def test_reports_survive_loss_video_does_not():
         got += c.step(i * .1, s)
     assert sum(g[0] == "person_report" for g in got) == 100 and sum(g[0] == "video" for g in got) < 20
 def test_speed_limit():
-    c = comms.Channel(); c.step(0, GOOD); [c.put("map_delta", b"m" * 140000, 0) for _ in range(100)]; n = sum(len(c.step(i * .02, GOOD)) for i in range(1, 251)); assert abs(n * 140000 * 8 / 5 / 10e6 - 1) < .05
+    cfg = copy.deepcopy(comms.CONFIG); [q.update(keep_s=float("inf"), max_mb=200) for q in cfg["queue"] if q["name"] == "map_delta"]   # measure speed only: keep everything
+    c = comms.Channel(cfg); c.step(0, GOOD); [c.put("map_delta", b"m" * 140000, 0) for _ in range(100)]; n = sum(len(c.step(i * .02, GOOD)) for i in range(1, 251)); assert abs(n * 140000 * 8 / 5 / 10e6 - 1) < .05
 def test_lost_after_two_seconds_and_back():
     c = comms.Channel(); hist = []
     for i in range(100): c.step(i * .1, BAD if 10 <= i < 50 else GOOD); hist.append(c.connected)

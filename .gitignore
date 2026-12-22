@@ -21,3 +21,6 @@ __pycache__/
 
 # YOLO weights (6.5 MB, Ultralytics): copy with  cp ~/.ros/rescue_models/yolov8n.pt phase3/models/
 phase3/models/
+
+# Command center program logs
+phase3/gcs/logs/

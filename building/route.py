@@ -106,20 +106,22 @@ class Planner:
         for p in P[1:]: self.add(p, STAIR, stairs=f"{s['id']} {k}-{k + 1}")
         self.k = k + (0 if down else 1)
 
-    def tour(self):
-        d = self.d; n = len(d["levels"]); start = d["entry"]["start"]; entry = next(q for q in d["doors"] if q["b"] == "outside"); up, down = d["stairs"][0], d["stairs"][-1]; doors = {(s["id"], k): next(q for q in d["doors"] if q["a"] == s["cells"][k]) for s in d["stairs"] for k in range(n)}
+    def tour(self, floors=None):
+        """Every door and stairwell (floors=None), or only the rooms of the floors given: up one stairwell, the rooms, down the other."""
+        d = self.d; n = len(d["levels"]); floors = set(range(n) if floors is None else floors); top = max(floors); start = d["entry"]["start"]; entry = next(q for q in d["doors"] if q["b"] == "outside"); up, down = d["stairs"][0], d["stairs"][-1]; doors = {(s["id"], k): next(q for q in d["doors"] if q["a"] == s["cells"][k]) for s in d["stairs"] for k in range(n)}
         self.at = (*start[:2], self.z()); self.add(self.at, CRUISE); pub = self.zone[entry["a"]]; self.cross(entry, pub); hall0 = self.zone[doors[up["id"], 0]["b"]]; lobby = None
         if pub != hall0: lobby = next(q for q in d["doors"] if q["floor"] == 0 and {self.zone[q["a"]], self.zone[q["b"]]} == {pub, hall0}); self.cross(lobby, hall0)      # entry through a lobby
-        for k in range(n):
+        for k in range(top + 1):
             q = doors[up["id"], k]; hall = self.zone[q["b"]]; leave = {entry["id"], q["id"]} | ({lobby["id"]} if lobby else set())
-            if k: self.cross(q, hall)
-            self.floor_doors(hall, leave)
-            if k < n - 1: self.cross(q, self.zone[q["a"]]); self.climb(up, k)
-        q = doors[down["id"], n - 1]; self.cross(q, self.zone[q["a"]])
-        for k in range(n - 2, -1, -1): self.climb(down, k, True)
+            if k and (k in floors or k == top): self.cross(q, hall)
+            if k in floors: self.floor_doors(hall, leave)
+            if k < top: self.cross(q, self.zone[q["a"]]) if (k in floors or k == 0) else None; self.climb(up, k)
+        q = doors[down["id"], top]; self.cross(q, self.zone[q["a"]])
+        for k in range(top - 1, -1, -1): self.climb(down, k, True)
         q = doors[down["id"], 0]; self.cross(q, self.zone[q["b"]])
         if lobby: self.cross(lobby, pub)
         self.cross(entry, "outside"); self.add((*start[:2], self.z()), CRUISE)
-        miss = {q["id"] for q in d["doors"]} - {s.get("door") for s in self.steps}; assert not miss, f"doors not visited: {miss}"
+        stairdoors = set() if len(floors) == n else {q["id"] for q in doors.values()}      # a part tour need not pass every stairwell door
+        miss = {q["id"] for q in d["doors"] if q["floor"] in floors} - stairdoors - {s.get("door") for s in self.steps}; assert not miss, f"doors not visited: {miss}"
         P = L.dense([s["p"] for s in self.steps]); self.clearance = float(self.sp.distance(P).min()); assert self.clearance > .40, f"route passes {self.clearance:.2f} m from something"
         t = sum(math.dist(a["p"], b["p"]) / b["v"] + b["v"] for a, b in zip(self.steps, self.steps[1:])); return self.steps, dict(steps=len(self.steps), metres=round(sum(math.dist(a["p"], b["p"]) for a, b in zip(self.steps, self.steps[1:]))), minutes=round(t / 60, 1), clearance=round(self.clearance, 3))
