@@ -50,34 +50,122 @@ All four missed people were partly hidden behind furniture. The val_00 and val_0
 
 *A separate test in a simplified simulation: exploring another floor of the same building without a plan. The blue line is the drone's path.*
 
-## How it works
+## Architecture
+
+The system is a set of small programs that talk over ROS 2. It has four parts: the simulator, the software onboard the drone, a simulated radio and the ground station.
+
+```mermaid
+flowchart TB
+    subgraph SENSORS["Simulated sensors: Isaac Sim + Pegasus"]
+        RANGE["Downward<br/>rangefinder"]
+        LIDAR["LiDAR and<br/>motion sensor"]
+        CAM["Colour and<br/>depth camera"]
+    end
+    subgraph DRONE["Onboard the drone"]
+        LIO["FAST-LIO2<br/>movement from LiDAR"]
+        FM["Drift correction<br/>floor_manager_node.py"]
+        TP["Smooth position feed<br/>to_px4.py"]
+        CMD["Commander<br/>commander.py"]
+        PN["Person finder<br/>person_node.py"]
+        PX4["PX4 autopilot"]
+    end
+    BODY["Simulated drone<br/>and building"]
+    RADIO["Simulated radio<br/>link_model.py"]
+    subgraph GROUND["Ground station"]
+        GCS["Command center<br/>gcs/server.py"]
+        WEB["Web page"]
+    end
+    RANGE --> FM
+    LIDAR --> LIO
+    LIDAR --> CMD
+    CAM --> PN
+    LIO --> FM
+    FM --> TP
+    FM --> CMD
+    FM --> PN
+    TP -->|position| PX4
+    CMD -->|flight targets| PX4
+    PX4 -->|motors| BODY
+    CMD <--> RADIO
+    PN --> RADIO
+    RADIO <--> GCS
+    GCS <--> WEB
+    classDef sim fill:#dbeafe,stroke:#2563eb,color:#111827
+    classDef drone fill:#dcfce7,stroke:#16a34a,color:#111827
+    classDef radio fill:#fef3c7,stroke:#d97706,color:#111827
+    classDef ground fill:#f3e8ff,stroke:#9333ea,color:#111827
+    class RANGE,LIDAR,CAM,BODY sim
+    class LIO,FM,TP,CMD,PN,PX4 drone
+    class RADIO radio
+    class GCS,WEB ground
+    style SENSORS fill:none,stroke:#2563eb
+    style DRONE fill:none,stroke:#16a34a
+    style GROUND fill:none,stroke:#9333ea
+```
+
+Blue is the simulator, green runs on the drone, yellow is the radio and purple is the ground station.
+
+Three rules shape the design:
+
+- **One program flies the drone.** During a search, only the commander sends flight targets to PX4, so two programs can never fight over the controls.
+- **The drone does not navigate by the true position.** The simulator's true position is used for measuring errors, warnings and the radio model.
+- **Everything between the drone and the operator goes through the radio model.** The link weakens with distance and walls, and the drone keeps working when it drops.
+
+### The programs
+
+| Program | Job | Main inputs | Main outputs |
+|---|---|---|---|
+| **FAST-LIO2** | Estimates movement from the LiDAR and motion sensor | `/lidar/points`, `/imu/data` | `/Odometry`, `/cloud_registered` |
+| **Drift correction** | Works out the floor and removes drift, using floor height, places seen before and wall directions | `/Odometry`, `/cloud_registered`, `/rangefinder/range` | `/drone/odom`, `/drone/floor` |
+| **Smooth position feed** | Gives PX4 the corrected position without sudden jumps, in place of GPS and compass | `/Odometry`, `/drone/odom` | MAVLink odometry |
+| **Person finder** | Finds people with YOLO, places them with the depth image, and merges repeated sightings | Camera images, `/drone/odom` | `/drone/person_report`, `/drone/video` |
+| **Commander** | Turns text commands into flights, and flies home while the battery still allows it | `/drone/command`, `/lidar/points`, `/drone/odom` | MAVLink targets, `/drone/status`, `/drone/map_delta` |
+| **Radio model** | Delays or loses messages according to link quality | `/drone/...`, `/gcs/command` | `/gcs/...`, `/drone/command` |
+| **Command center** | Starts and stops all the programs, and shows the web page | `/gcs/...` | `/gcs/command`, `/gcs/teleop` |
+
+### Inside the commander
 
 ```mermaid
 flowchart LR
-    subgraph Drone
-        S[LiDAR, motion sensor,<br/>camera, rangefinder] --> P[Position<br/>FAST-LIO2 + drift correction]
-        P --> M[Map of each floor]
-        S --> D[Person finder<br/>YOLO + depth]
-        P --> D
-        P --> C[Commander]
-        M --> C
-        C --> F[Safety filter]
-        F --> X[PX4 autopilot]
-        C -->|planned room search| X
-    end
-    O[Operator<br/>command center] <-->|simulated radio link| C
-    D -->|people found| O
+    T["Text command"] --> U["Read the command"]
+    U --> S["Room search<br/>route.py"]
+    U --> E["Explore<br/>explore.py"]
+    U --> H["Go home<br/>own path back"]
+    K["Manual control"] --> F
+    MAP["Map of each floor<br/>mapper.py"] --> E
+    S --> D["Door centring<br/>door_finder.py"]
+    E --> F["Safety filter<br/>safety_filter.py"]
+    H -->|level flight| F
+    H -->|stairs| P
+    D --> P["PX4 autopilot"]
+    F --> P
+    classDef box fill:#dcfce7,stroke:#16a34a,color:#111827
+    classDef io fill:#f3f4f6,stroke:#6b7280,color:#111827
+    class U,S,E,H,D,F,MAP box
+    class T,K,P io
 ```
 
-| Part | What it does |
-|---|---|
-| **Position** | FAST-LIO2 estimates movement from the LiDAR and motion sensor. Three corrections remove its drift: floor height, recognising places seen before, and wall directions. |
-| **Door centring** | Finds the middle of each doorway in the LiDAR scan and lines the drone up before it goes through. |
-| **Map** | Builds a 3D map of each floor in 10 cm cells while flying. |
-| **Person finder** | YOLO finds people in the camera picture, and the depth image gives their position. Repeated sightings are merged. |
-| **Commander** | Turns text commands into flights: search, explore, go home, resume, land. It flies home while there is still enough battery for the way back. |
-| **Safety filter** | Slows the drone near obstacles during exploring, manual control and level flight home. The room search follows a planned route with tested clearance instead. |
-| **Radio model** | Weakens the link with distance and walls. The drone keeps working when the connection drops. |
+- **Room search** follows a route planned from the building's floor plan. Before each door, the drone finds the middle of the doorway in the LiDAR scan and lines up with it.
+- **Exploring, manual control and level flight home** pass through the safety filter, which slows the drone near obstacles.
+- **The map** divides each floor into 10 cm cells and is built while flying.
+
+### From demonstrations to the VLA
+
+The classical system is the teacher. Its flights are recorded, and the VLA learns to fly from the same text commands. The dashed part is planned.
+
+```mermaid
+flowchart LR
+    A["Commander flies<br/>a search"] --> B["Record<br/>demo_recorder.py"]
+    B --> C["Convert<br/>to_lerobot.py"]
+    C --> D["Train SmolVLA<br/>on Kaggle"]
+    D -.-> E["VLA flies<br/>the drone"]
+    E -.-> F["Safety filter"]
+    F -.-> G["PX4 autopilot"]
+    classDef now fill:#dcfce7,stroke:#16a34a,color:#111827
+    classDef later fill:#f3f4f6,stroke:#6b7280,color:#111827,stroke-dasharray:5 5
+    class A,B,C,D now
+    class E,F,G later
+```
 
 ### Command center
 
@@ -164,15 +252,124 @@ The [command reference](docs/commands.md) lists every script, including the test
 
 ## Repository layout
 
-| Folder | Contents |
-|---|---|
-| [`phase1/`](phase1) | Simulator start-up, drone model and sensors |
-| [`building/`](building) | Building generator, route planner and radio model |
-| [`phase3/`](phase3) | Position, mapping, safety filter, person finder and commander |
-| [`phase3/gcs/`](phase3/gcs) | Command center web page and server |
-| [`phase4/`](phase4) | Demonstration recorder and VLA training |
-| [`docs/`](docs) | Command reference and pictures |
-| [`sim_patches/`](sim_patches) | Changes made to third-party software |
+Every source file in the project. Folders of results and generated data are shown as one line.
+
+```text
+indoor_drone/
+├── README.md                             This page
+├── issues_faced.md                       Engineering log: every problem and its fix
+├── .gitignore                            Files kept out of the repository
+│
+├── docs/
+│   ├── commands.md                       Command reference
+│   └── images/                           Pictures used on this page
+│
+├── phase1/                               SIMULATOR, DRONE AND SENSORS
+│   ├── start.sh                          Open the simulator with the drone
+│   ├── stop.sh                           Close the simulator and its autopilot
+│   ├── stop_px4.sh                       Stop only this project's autopilot
+│   ├── run_drone.py                      Load the drone, building and PX4
+│   ├── sensors.py                        LiDAR, camera, motion sensor, rangefinder
+│   ├── raycast_lidar.py                  The LiDAR itself, by ray tracing
+│   ├── fly_waypoints.py                  First test flight: a 2 m square
+│   ├── run_test.sh                       Run that test flight automatically
+│   ├── check_flight.py                   Compare flown path with planned path
+│   ├── check_sensors.py                  Compare sensor readings with a known room
+│   ├── check_timing.py                   Measure each sensor's time error
+│   ├── check_exit.py                     Final check of phase 1
+│   ├── x500/                             Drone model
+│   │   ├── build_x500.py                 Builds the model from PX4's own files
+│   │   ├── x500.usd                      The finished 3D model
+│   │   └── 10050_isaac_x500              Older copy of the PX4 settings
+│   └── logs/                             Logs and photos of the first flights
+│
+├── building/                             BUILDINGS AND RADIO
+│   ├── dataset.yaml                      The 55 buildings and how they are split
+│   ├── generate.py                       Makes all the buildings
+│   ├── layout.py                         Places rooms, doors, stairs, furniture, people
+│   ├── make_usd.py                       Turns a layout into a 3D scene
+│   ├── make_people.py                    People: standing, sitting, lying, crouching
+│   ├── make_textures.py                  Surface pictures for walls and floors
+│   ├── usdpy.sh                          Runs a script with Isaac Sim's 3D library
+│   ├── draw_plan.py                      Draws the floor plans
+│   ├── look_building.py                  Opens a building and photographs it
+│   ├── route.py                          Plans a route through every door and room
+│   ├── fly_building.py                   Flies the route and measures the gaps
+│   ├── fly_ten.py                        Flies ten buildings, one after another
+│   ├── comms.py                          Radio model: link quality, lost messages
+│   ├── comms.yaml                        Radio settings
+│   ├── link_model.py                     Runs the radio model during a flight
+│   ├── check_link.py                     Tests the radio program without a simulator
+│   ├── test_buildings.py                 Automatic checks of all 55 buildings
+│   ├── test_comms.py                     Automatic checks of the radio model
+│   ├── worlds/                           The 55 buildings: data and floor plans
+│   ├── textures/                         Surface pictures
+│   └── flights/                          Results of the ten-building test
+│
+├── phase3/                               THE SEARCH SYSTEM
+│   ├── commander.py                      Flies the drone from text commands
+│   ├── gcs/                              Command center
+│   │   ├── server.py                     Starts everything and serves the web page
+│   │   └── static/
+│   │       ├── index.html                The page
+│   │       ├── app.js                    Live map, camera, status and buttons
+│   │       └── layout.js                 Movable panels
+│   ├── floor_manager_node.py             Drift correction during a flight
+│   ├── floor_manager.py                  Which floor, and the correct height
+│   ├── loop_closure.py                   Corrects drift from known places and walls
+│   ├── hover_hold.py                     Stops sliding while the drone hovers
+│   ├── to_px4.py                         Gives PX4 the corrected position
+│   ├── fastlio_x500.yaml                 FAST-LIO2 settings in use
+│   ├── mapper.py                         Map of each floor
+│   ├── mapper_node.py                    Shows the map in RViz
+│   ├── live.rviz                         RViz screen layout
+│   ├── explore.py                        Chooses where to explore next
+│   ├── explore_fly.py                    Exploration test flight
+│   ├── door_finder.py                    Finds the middle of a doorway
+│   ├── safety_filter.py                  Keeps the drone away from obstacles
+│   ├── person_finder.py                  Person detection and position
+│   ├── person_node.py                    Person finder during a flight
+│   ├── score_people.py                   Scores the people found
+│   ├── eval_lio.py                       Scores the position against the truth
+│   ├── record_flight.sh                  Records the sensors during a flight
+│   ├── record_all.sh                     Records several buildings
+│   ├── run_lio.sh                        Runs FAST-LIO2 on a recording
+│   ├── lio_log.py                        Saves FAST-LIO2's positions to a file
+│   ├── replay_node.py                    Tests drift correction on a recording
+│   ├── test_val.sh                       Tests all recordings and sums up
+│   ├── check_bag_imu.py                  Checks a recording's motion sensor
+│   ├── check_bag_lidar.py                Checks a recording's LiDAR
+│   ├── try_lio_settings.sh               Tries other FAST-LIO2 settings
+│   ├── compare_lio.py                    Compares old and new settings
+│   ├── fastlio_imu_true.yaml             Settings tried: realistic sensor noise
+│   ├── exp_A_log.yaml                    Settings tried: coarse map
+│   ├── exp_B_fine.yaml                   Settings tried: fine map
+│   ├── exp/                              Results of those two tests
+│   ├── runs/                             Results of flights and tests
+│   └── *.log                             Recording logs
+│
+├── phase4/                               DEMONSTRATIONS AND VLA TRAINING
+│   ├── README.md                         Data format and training plan
+│   ├── run_demos.py                      Flies searches and records them
+│   ├── demo_recorder.py                  Records camera, map, position and actions
+│   ├── to_lerobot.py                     Converts recordings to a LeRobot dataset
+│   ├── make_kaggle_notebook.py           Writes the training notebook
+│   └── kaggle_train_smolvla.ipynb        Trains SmolVLA on Kaggle
+│
+├── sim_patches/                          CHANGES TO THIRD-PARTY SOFTWARE
+│   ├── README.md                         Versions and how to apply the changes
+│   ├── pegasus_configs.diff              Points Pegasus at this project's PX4
+│   └── 10050_isaac_x500                  PX4 settings for this drone
+│
+├── ws/src/                               ROS 2 WORKSPACE
+│   └── livox_ros_driver2/                Message types FAST-LIO2 needs to build
+│
+├── isaac_test/                           First load test of the simulator
+│
+└── learn_isaac/                          RViz layout from learning the simulator
+```
+
+Some folders are not in the repository because they are large, generated or third-party: the simulator and autopilot (`sim/`), FAST-LIO2 (`ws/src/FAST_LIO/`), the YOLO weights (`phase3/models/`), the 3D building and people models, sensor recordings (`phase3/bags/`) and recorded demonstrations (`phase4/demos/`). [Setup](#setup) explains how to get what you need for a search.
 
 ## Further reading
 
