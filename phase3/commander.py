@@ -13,6 +13,7 @@ Sends (all JSON in std_msgs/String, through the radio to the ground station):
    /drone/status     5 a second: mode, position in the building frame, floor, height, battery ...
    /drone/event      what happened: take-off, rooms searched, floor explored, replies to commands, warnings
    /drone/map_delta  the map of a floor as a small picture, every 2 simulated seconds
+   /drone/setpoint   what was asked of PX4 (target, velocity, heading) and where we are, 20 a simulated second: for the demo recorder
 Every horizontal move goes through the safety filter, except the tour, which keeps its tested pilot (door centring, 0.45 m planned clearance).
 The simulator's true position is read only for the clock (one target per simulated step) and to warn when our position is wrong."""
 import argparse, base64, json, math, os, re, socket, sys, threading, time
@@ -41,16 +42,16 @@ def understand(text, floors):
     t = " " + re.sub(r"[^a-z0-9 ]", " ", text.lower()) + " "
     has = lambda *w: any(f" {x} " in t for x in w)
     if has("help", "what can you do"): return None, "I understand: " + HELP
+    if has("home", "return", "come back", "fly back", "go back", "back to the start", "rtl"): return "home", None              # before "land": "come back and land" = fly home, then land there
     if has("land", "touch down"): return "land", None
     if has("hold", "stop", "hover", "wait", "pause", "freeze"): return "hold", None
-    if has("home", "return", "come back", "rtl"): return "home", None
     if has("teleop", "manual", "i have control", "my control"): return "teleop", None
     if has("take off", "takeoff", "launch", "lift off"): return "takeoff", None
     if has("explore"): return "explore", None
     if has("resume", "continue", "carry on", "keep going"): return "resume", None
     if has("status", "where are you", "report"): return "status", None
-    if has("search", "find", "look for"):
-        nums = [int(n) for n in re.findall(r"\b(\d)\b", t)] + [floors - 1 if WORDS[w] is None else WORDS[w] for w in WORDS if f" {w} " in t]
+    if has("search", "find", "look for", "check", "sweep", "scan", "inspect"):
+        nums = [int(n) for n in re.findall(r"\b(\d)(?:st|nd|rd|th)?\b", t)] + [floors - 1 if WORDS[w] is None else WORDS[w] for w in WORDS if f" {w} " in t]
         nums = sorted({n for n in nums if 0 <= n < floors})
         if has("floor", "floors", "level", "storey") and nums: return "search", nums
         return "search", list(range(floors))
@@ -77,7 +78,7 @@ class Commander:
         n.create_subscription(Float32, "/drone/floor_height", lambda m: self.S.__setitem__("level", m.data), 5)
         n.create_subscription(String, "/drone/command", lambda m: self.cmds.append(m.data), 20)
         n.create_subscription(String, "/drone/teleop", self.on_teleop, 20)
-        self.pub = {k: n.create_publisher(String, f"/drone/{k}", 20) for k in ("status", "event", "map_delta")}
+        self.pub = {k: n.create_publisher(String, f"/drone/{k}", 20) for k in ("status", "event", "map_delta", "setpoint")}   # setpoint: for the demo recorder (Phase 4)
         self.spin = threading.Thread(target=self.ros_spin, daemon=True); self.spin.start()
         threading.Thread(target=self.listen, daemon=True).start()
         self.mav = mavutil.mavlink_connection("udpin:0.0.0.0:14540"); self.mav.wait_heartbeat(timeout=120)
@@ -182,6 +183,9 @@ class Commander:
         if yaw is not None: e = (yaw - self.yaw + math.pi) % (2 * math.pi) - math.pi; self.yaw += max(-.035, min(.035, e))
         self.mav.mav.set_position_target_local_ned_send(0, self.mav.target_system, self.mav.target_component, M.MAV_FRAME_LOCAL_NED, 0b100000000000,
             p[1], p[0], -p[2], v[1], v[0], -v[2], acc[1], acc[0], -acc[2], math.pi / 2 - self.yaw, 0)
+        if self.local is not None and self.now() - getattr(self, "_sp_t", -1) >= 0.05:      # what we asked PX4 for, 20 times per simulated second (phase4/demo_recorder.py)
+            self._sp_t = self.now(); self.pub["setpoint"].publish(String(data=json.dumps(dict(t=round(self.now(), 3), p=[round(float(x), 3) for x in p], v=[round(float(x), 3) for x in v],
+                yaw=round(self.yaw, 4), pos=[round(float(x), 3) for x in self.local], heading=round(self.heading(), 4), floor=self.floor(), mode=self.mode, battery=round(self.battery, 1)))))
 
     def cmd(self, c, *p): self.mav.mav.command_long_send(self.mav.target_system, self.mav.target_component, c, 0, *(list(p) + [0] * (7 - len(p))))
 
@@ -233,30 +237,57 @@ class Commander:
         if not found: return np.zeros(3)
         dx = np.array([*found["shift"], 0.0]); yield from self.line(at, np.array(at) + dx, .3); return dx
 
+    def in_background(self, job, what):
+        """Run a slow job (seconds) in a thread while the drone keeps its place. The flying loop must never stop: PX4 leaves offboard
+        when setpoints stop for 0.5 s, switches to Position mode, and without a hand controller it comes down (val_01: a 7.5 s plan, it fell over)."""
+        out = {}
+        def run():
+            try: out["r"] = job()
+            except Exception as e: out["e"] = e
+        th = threading.Thread(target=run, daemon=True); th.start(); here = np.array(self.local, float); self.mission = what + " ..."
+        while th.is_alive(): yield here, (0, 0, 0), None, (0, 0, 0)
+        self.mission = ""
+        if "e" in out: raise out["e"]
+        return out["r"]
+
     def search(self, floors, resume=False):
         """The tour with a turn in every room (route.py), from the start mark. Uses the building plan: a stand-in until exploration takes stairs.
         resume: carry on with the last search (after a battery swap): the part already searched is flown again without the turns."""
+        if resume: steps, info, what, done = self.plan["steps"], self.plan["info"], self.plan["what"], self.plan["next"]
+        else:                                                                    # planning takes 5-8 s: first, and off the flying loop
+            steps, info = yield from self.in_background(lambda: RT.Planner(self.d, search=True).tour(None if len(floors) == len(self.levels) else floors), "planning the search"); done = 1
+            what = "the building" if len(floors) == len(self.levels) else "floor" + ("s " if len(floors) > 1 else " ") + " and ".join(map(str, floors))
         if not self.armed(): yield from self.takeoff()
         if np.linalg.norm(self.local[:2] - self.home[:2]) > 1.0 or self.floor() != 0:
             self.event("info", "Going to the start mark first."); yield from self.go_home(land=False)
-        if resume: steps, info, what, done = self.plan["steps"], self.plan["info"], self.plan["what"], self.plan["next"]
-        else:
-            steps, info = RT.Planner(self.d, search=True).tour(None if len(floors) == len(self.levels) else floors); done = 1
-            what = "the building" if len(floors) == len(self.levels) else "floor" + ("s " if len(floors) > 1 else " ") + " and ".join(map(str, floors))
         self.plan = dict(steps=steps, info=info, what=what, next=done)
         self.mode = "searching"; self.event("search", f"Searching {what}: {info['steps']} steps, {sum('look' in s for s in steps)} look spots, about {info['minutes']:.0f} simulated minutes plus the turns."
                                             + (f" Resuming at step {done}: flying the first {done - 1} without turning." if resume else ""))
-        at = np.array(steps[0]["p"]); yield from self.line(self.local, at, .5)
+        at = np.array(steps[0]["p"]); yield from self.line(self.local, at, .5); keep, landed_at = self.shortcut(steps, done)
         for i, s in enumerate(steps[1:], 1):
             again = i < done                                                     # searched before the battery swap: just fly through
+            if again and i not in keep: continue                                 # ... and not into the rooms again
             self.mission = f"searching {what}: step {i}/{len(steps) - 1}" + (" (flying back to where it stopped)" if again else ""); goal = np.array(s["p"])
-            if "door" in s:
+            if "door" in s and i not in landed_at:                               # (no door to centre on after a cut: the drone did not go through it)
                 dx = yield from self.centre_door(at, next(q for q in self.d["doors"] if q["id"] == s["door"])); at = at + dx; goal = goal + dx
             tight = any("door" in q or "stairs" in q for q in steps[i:i + 2]); yield from self.line(at, goal, s["v"], tight); at = goal
             if "look" in s and not again: self.event("look", f"Looking around in room {s['look']}."); yield from self.look_around(at, LOOK_S)
             self.plan["next"] = max(self.plan["next"], i + 1)
         self.plan = None; self.mission = ""; self.event("done", f"Finished searching {what}. Back at the start mark, holding. Say 'land' or give a new command.")
         yield from self.hold(at)
+
+    @staticmethod
+    def shortcut(steps, done):
+        """Steps to fly back to step `done` after a battery swap. A room visit goes in and out through the same door: a loop in the path.
+        Loops are cut (jump to the latest step that comes back within 0.6 m at the same height), like go-home does.
+        Returns (steps kept, steps reached by a cut)."""
+        P = np.array([s["p"] for s in steps[:done + 1]], float); keep, cut, i = {0}, set(), 0
+        while i < done:
+            rest = P[i + 1:done + 1]; same = np.nonzero((np.hypot(*(rest[:, :2] - P[i, :2]).T) < 0.6) & (np.abs(rest[:, 2] - P[i, 2]) < 0.3))[0]
+            j = i + 1 + int(same[-1]) if len(same) and same[-1] > 0 else i + 1
+            if j > i + 1: cut.add(j)
+            keep.add(j); i = j
+        return keep, cut
 
     def filtered(self, goal_xy, z, v=V_SAFE, yaw=None):
         """One step towards goal_xy through the safety filter; returns the target. The filter sees the newest LiDAR scan."""

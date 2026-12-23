@@ -52,5 +52,7 @@ FAST-LIO2 (LiDAR + motion sensor) is built in `ws/`. It is tested on recorded fl
 | score the people found against where they really are (gate: median error under 0.5 m) | `python3 score_people.py runs/person/val_04.json` (`--retrack` tries tracker settings on the saved sightings) |
 | **command center** (GCS v1) in the browser: start/stop the whole stack, live camera with YOLO boxes, live map of every floor, people found, radio link, mission log; buttons, text commands, teleop keys | `python3 gcs/server.py`, open http://localhost:8080 (ROS and `../ws/install/setup.bash` sourced first) |
 | the drone's onboard commander alone (mission manager: take off, hold, teleop, search, explore, go home, land; started by the command center) | `python3 commander.py ../building/worlds/val_04.json`; commands as JSON text on `/drone/command` |
+| Phase 4: record expert demonstrations while the commander flies (camera, map, state, action, command text; one episode per command) | `cd phase4 && python3 demo_recorder.py ../building/worlds/train_00.json` (see `phase4/README.md`) |
+| Phase 4: collect demonstrations on many buildings through the command center | `cd phase4 && python3 run_demos.py train_00 train_01 --floors 0 1` |
 | score with a picture | `python3 eval_lio.py val_04 runs/val_04_lio.csv runs/val_04.png` |
 Settings: `fastlio_x500.yaml`. `ws/src/livox_ros_driver2` holds only two message types FAST-LIO2 needs to compile.
