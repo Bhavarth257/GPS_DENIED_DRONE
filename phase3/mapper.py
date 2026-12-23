@@ -147,5 +147,4 @@ if __name__ == "__main__":
     f.tight_layout(); f.savefig(f"{HERE}/runs/{a.name}_map.png", dpi=90)
     print("walls right = occupied cells within 10 cm of a real surface.  free but solid = cells marked free whose centre is inside something;\n"
           "...over 10 cm deep = of those, more than 10 cm inside (not just a cell on the edge of a wall). This one should be ~0.")
-    np.savez_compressed(f"/tmp/claude-1000/s/367539663275/scratchpad/map_{a.name}_{a.pose}.npz", **{f"{k}_{w}": getattr(g, w) for k, g in M.floors.items() for w in ('hit', 'free', 'x0', 'y0')}) if os.path.isdir('/tmp/claude-1000/s/367539663275/scratchpad') else None
     print(f"picture: runs/{a.name}_map.png;  " + ("PASS" if worst < 0.005 else "FAIL") + " (pass = under 0.5% of free cells more than 10 cm inside something)")

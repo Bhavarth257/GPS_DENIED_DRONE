@@ -104,7 +104,7 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 - **Problem:** FAST-LIO2 will not compile without Livox's message types, and Livox's driver needs Livox's hardware SDK.
 - **Solution:** a tiny package (`ws/src/livox_ros_driver2`) with only the two message types. Our LiDAR's points use the Velodyne layout, which FAST-LIO2 reads directly.
 
-### 19. Long jobs stopped when the Claude session closed
+### 19. Long jobs stopped when the terminal session closed
 - **Problem:** a 30-minute sensor flight stopped after 3 minutes, leaving an unusable recording.
 - **Approach:** the programs had been started from inside the session, so closing the session closed them too.
 - **Solution:** long jobs now run as their own system service (`systemd-run --user`), so they keep going whatever happens to the session.
@@ -406,10 +406,24 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 - **Landings are not recorded:** PX4 lands by itself, the commander sends no setpoints. "land" never makes an episode.
 - **OPEN, swinging after repeated take-offs at the entrance:** sideways swing in the first 10 s after lift-off: 0.12 m (1st take-off), 0.68 m (2nd), 1.20 m (3rd, about 4.5 s per swing, 40 s to die out). One run only, so "grows with each take-off" is not proven. Same place and look as #32 (flat front wall, position estimate slides along it, one take-off failed there). The home + resume pattern of `run_demos.py` needs several take-offs there.
 
-### 48. test_00, floor 2: position 0.39 m off, search stopped by itself (open)
+### 48. test_00, floor 2: the "stop" was the simulator window being closed; position 0.39 m off (drift still open)
 - **Run (2026-12-23, 14:52, started from the web page):** "search floor 2". After 6 looks in 4 rooms: "searching stopped: more than 1 m off the planned line. Holding."
-- **Seen in the log:** sideways error (with loops) worst 0.13 m on floor 0, 0.15 m on floor 1, **0.39 m on floor 2, over 0.30 in 145 of 204 readings** (gate 0.3 m). FAST-LIO2 alone was about as far off, so the corrections did not help on this floor.
-- **Not looked into yet:** why the drone was 1 m away from its line, and why wall heading and loop closure did not remove the drift. Logs: `phase3/gcs/logs/test_00_1223_1451/`.
+- **Looked wrong, was not:** the true path shows the drone cruising normally down the corridor at 1.3 m/s until the last simulated step. The simulator log says "Simulation App Shutting Down" at the same second (15:09:00), a normal shutdown, no crash. The commander's message came 0.2 s after the last step, so the most likely cause is the position jumping while the simulator closed. Lesson: do not close the Isaac window during a flight; use Stop on the web page.
+- **Still open, the drift is real:** sideways error (with loops) worst 0.13 m on floor 0, 0.15 m on floor 1, **0.39 m on floor 2, over 0.30 in 145 of 204 readings** (gate 0.3 m). It grew from 0.15 to 0.37 m within 40 simulated s (t 258-294 s) and then stayed. Not looked into yet. The pilot recording uses floors 0 and 1 only. Logs: `phase3/gcs/logs/test_00_1223_1451/`.
+- **Careful:** test_00 is a test building. Do not tune anything on it; reproduce the drift on a training building.
+
+### 49. Pilot recording: one take-off per flight
+- **Why:** the swinging after repeated take-offs (#47).
+- **Change (`phase4/run_demos.py`):** one flight = one floor, with a fresh simulator. Home partway in half the flights, no "resume" any more, so the VLA gets no "resume" examples. A failed flight is tried once more; finished flights are listed in `demos/flights.jsonl` and skipped after a restart; it waits while another program uses the GPU.
+- **Checked** with a pretend command center (failure, retry, skip). Live pilot started 2026-12-23, 17:41: train_00 to train_09, floors 0 and 1, seed 3 (20 flights, 10 called home partway).
+
+### 50. The VLA pilot program: late answers made the (pretend) drone spiral away
+- **Written (`phase4/`):** `vla_server.py` (the model, Python 3.12), `vla_commander.py` (the commander with the VLA as pilot, ROS), `check_vla.py` (model against expert on recordings). The pictures and state come from the recorder's own code, so the VLA sees in flight what it saw in training.
+- **Problem, found in a test without simulator (pretend drone, pretend model):** one answer holds 5 s of speeds in the drone's own frame. With answers 2.5 simulated s late, these speeds were flown from another place and another heading than they were meant for: the drone ended 45 m away.
+- **Fix:** each answer is made into a path in the building, starting at the position and heading when the picture was taken. The drone follows that path by the clock (speed along it + 1.0/s x distance to it). Now it comes back and finishes with answers 0.5, 1.3, 2.5 and 3.4 s late.
+- **Limit:** answers later than 2.5 s (half a plan) leave gaps in which the drone waits.
+- **Also checked:** stops 0.40 m from a wall when the model flies straight at it (propeller tips at 0.373 m); gives up when the model does nothing for 40 s or answers with invalid numbers.
+- **Not tested yet:** the real model's speed and memory beside the simulator (1.4 GB of GPU memory is free, so it may have to run on the processor), and any real flight. Both wait until the pilot recording is done, so that it is not disturbed.
 
 ---
 

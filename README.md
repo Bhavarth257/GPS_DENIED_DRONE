@@ -197,9 +197,9 @@ A generator creates 55 different five-floor buildings with rooms, furniture, sta
 ### Known limitations
 
 - **The room-by-room search still uses the building's floor plan.** Exploring without a room plan works on one floor, but not yet across stairs.
-- **Position drift** can still pass the 0.3 m target. In the latest test-building flight it reached 0.39 m on floor 2, and the search stopped early.
+- **Position drift** can still pass the 0.3 m target. In the latest test-building flight it reached 0.39 m on floor 2.
 - **People who are lying down or partly hidden** are sometimes missed.
-- **Repeated take-offs at the entrance** can make the drone swing sideways, because the flat front wall gives the LiDAR little to hold on to.
+- **Repeated take-offs at the entrance** can make the drone swing sideways, probably because the flat front wall gives the LiDAR little to hold on to. Demonstration flights therefore use one take-off each.
 - **Commands are matched by keywords** for now. Understanding free language is the VLA's job.
 
 ## Getting started
@@ -354,7 +354,10 @@ indoor_drone/
 │   ├── demo_recorder.py                  Records camera, map, position and actions
 │   ├── to_lerobot.py                     Converts recordings to a LeRobot dataset
 │   ├── make_kaggle_notebook.py           Writes the training notebook
-│   └── kaggle_train_smolvla.ipynb        Trains SmolVLA on Kaggle
+│   ├── kaggle_train_smolvla.ipynb        Trains SmolVLA on Kaggle
+│   ├── vla_server.py                     Runs the trained model
+│   ├── vla_commander.py                  Lets the model fly the drone
+│   └── check_vla.py                      Compares the model with the expert
 │
 ├── sim_patches/                          CHANGES TO THIRD-PARTY SOFTWARE
 │   ├── README.md                         Versions and how to apply the changes

@@ -23,13 +23,14 @@ The VLA learns to do the same from the same text.
 ## Steps
 
 1. **Recorder** (`demo_recorder.py`): done, tested in flight. One episode per command; it ends on "Finished searching", landing, an error or a new command.
-2. **Demo runner** (`run_demos.py`): done, tested in flight. For each building it starts the simulator, sends commands in varied phrasings and records them. Some searches are called home partway, so going home is a real flight.
+2. **Demo runner** (`run_demos.py`): done, tested in flight. One flight per floor, with a fresh start of the simulator: it sends commands in varied phrasings and records them. A failed flight is tried once more, and a restart continues where it stopped. Some searches are called home partway, so going home is a real flight.
 3. **Converter** (`to_lerobot.py`): done. Turns the recordings into a LeRobot dataset with an even 10 frames per second.
 4. **Training on Kaggle** (`kaggle_train_smolvla.ipynb`): tested with a 200-step run. No useful model yet.
-5. **Pilot data** (next): 10 training buildings, floors 0 and 1 = 20 single-floor searches, about 8 hours of simulation. First, the sideways swinging after repeated take-offs at the entrance has to be fixed.
-6. **Train SmolVLA** on the pilot data, check it on one validation floor, then record the remaining training buildings.
-7. **pi0.5** on the same dataset, on a bigger GPU.
-8. **VLA pilot node:** camera + map + state + text in, velocity out, safety filter always on.
+5. **Pilot data** (recording since 2026-12-23): 10 training buildings, floors 0 and 1 = 20 single-floor flights, about 7 hours. Half of them are called home partway.
+6. **VLA pilot** (`vla_server.py`, `vla_commander.py`, `check_vla.py`): written, tested only with a pretend drone and model. Not flown yet.
+7. **Train SmolVLA** on the pilot data, check it on one validation floor, then record the remaining training buildings.
+8. **First VLA flight** on one validation floor, safety filter always on.
+9. **pi0.5** on the same dataset, on a bigger GPU.
 
 ## Compute: where training runs
 
