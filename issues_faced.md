@@ -433,6 +433,14 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 
 ---
 
+### 52. Pilot recording finished: 20 of 20 flights, dataset checked (2026-12-23, 17:41 to 22:17)
+
+- **Result:** all 20 flights worked on the first try. 68,580 recorded frames, 120.7 simulated minutes; 10 full searches (every planned look done), 10 called home partway, 11 flights home. 9.2 to 9.9 frames per second. The camera faces the flight direction 98 to 100% of the time in searches and 83 to 100% on the way home.
+- **Position error:** under 0.30 m in 19 flights. train_07 floor 0 reached 0.39 m, over 0.30 m only during the landing, which is not recorded, so it is not in the training data.
+- **Dataset:** 30 episodes (one 1-second "go home" left out), 72,413 frames at 10 fps, 94 different sentences. About 6,000 frames (8%) are "go home".
+- **Check:** every row was compared with the recordings. 2,447 rows first looked different; all of them are exact ties (two recorded frames equally close in time). No wrong rows, no broken numbers.
+- **Next:** 15,000 training steps on Kaggle (about 9.5 h at 2.25 s per step).
+
 ## Problems found in the plan itself
 
 | Problem | What we decided |
