@@ -71,10 +71,11 @@ class Recorder(Node):
 
     def on_setpoint(self, m):
         s = json.loads(m.data); self.sp.append(s)
-        if not self.ep or s["t"] - self.last_frame < 1.0 / FPS - 1e-3: return
+        if not self.ep or s["t"] < self.last_frame + 1.0 / FPS - 1e-3: return
         if self.ep.get("until") and s["t"] >= self.ep["until"]: return self.finish("success")
         if self.img is None or abs(self.img[0] - s["t"]) > 0.3: return                 # no fresh picture for this moment
-        self.last_frame = s["t"]; self.frame(s)
+        due = self.last_frame + 1.0 / FPS                                              # keep an even 0.1 s grid: setpoints come every 0.06 s, and "0.1 s after the
+        self.last_frame = due if s["t"] - due < 1.0 / FPS else s["t"]; self.frame(s)   # last frame" gave a frame every 0.12 s (8 a second, issue 47)
 
     # ---------- one frame ----------
     def action_of(self, s):

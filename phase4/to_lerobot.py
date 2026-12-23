@@ -1,0 +1,70 @@
+"""Turn the recorded demonstrations (demos/*/, from demo_recorder.py) into one LeRobot dataset, for SmolVLA and pi0.5.
+   ~/lerobot_env/bin/python to_lerobot.py [--out lerobot/indoor_search] [--skip-interrupted]
+
+Runs in the LeRobot environment (Python 3.12, ~/lerobot_env), not in the ROS one.
+One demo folder = one episode, put on an even grid of 10 frames a second (for each 0.1 s the nearest recorded frame: the recorder
+misses some, and saved only 8 a second before issue 47; the true time of every frame is in data.npz):
+  observation.images.front   the front camera, 320x180        (training renames it camera1, the name smolvla_base expects)
+  observation.images.map     the map around the drone, 128x128 (camera2)
+  observation.state          x, y, z, sin/cos heading, floor, battery
+  action                     forward, left, up (m/s), turn (rad/s): what the expert asked for, in the drone's frame
+  task                       the operator's words ("search the first floor")
+Episodes that failed are left out; "interrupted" ones (a new command came) are kept unless --skip-interrupted:
+the drone was doing the right thing for those words until the new command. Episodes under --min-seconds are left out."""
+import argparse, glob, json, os, shutil
+import av, numpy as np
+from lerobot.datasets import LeRobotDataset
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def frames(path):
+    """All frames of a video, as RGB arrays (height, width, 3)."""
+    with av.open(path) as c:
+        for f in c.decode(video=0): yield f.to_ndarray(format="rgb24")
+
+
+def repeats(t, fps):
+    """How often each recorded frame is used, so that the episode has one frame every 1/fps s: the nearest one in time."""
+    grid = np.arange(t[0], t[-1] + 0.5 / fps, 1.0 / fps); j = np.clip(np.searchsorted(t, grid), 1, len(t) - 1)
+    near = np.where(grid - t[j - 1] <= t[j] - grid, j - 1, j); return np.bincount(near, minlength=len(t))
+
+
+def main(a):
+    eps = sorted(d for d in glob.glob(f"{HERE}/demos/*/") if os.path.exists(f"{d}/meta.json"))
+    metas = [json.load(open(f"{d}/meta.json")) for d in eps]
+    keep = [(d, m) for d, m in zip(eps, metas) if not m["outcome"].startswith("failed") and not (a.skip_interrupted and m["outcome"].startswith("interrupted"))]
+    span = lambda d: float(np.ptp(np.load(f"{d}/data.npz")["t"]))
+    keep = [(d, m) for d, m in keep if span(d) >= a.min_seconds]
+    print(f"{len(eps)} demos, {len(keep)} kept")
+    if not keep: return
+    m0 = keep[0][1]; W, H = m0["front"]; R = m0["map_px"]
+    features = {
+        "observation.images.front": dict(dtype="video", shape=(H, W, 3), names=["height", "width", "channel"]),
+        "observation.images.map": dict(dtype="video", shape=(R, R, 3), names=["height", "width", "channel"]),
+        "observation.state": dict(dtype="float32", shape=(len(m0["state"]),), names=m0["state"]),
+        "action": dict(dtype="float32", shape=(len(m0["action"]),), names=m0["action"]),
+    }
+    if os.path.exists(a.out): shutil.rmtree(a.out)                        # made again from demos/ every time
+    ds = LeRobotDataset.create(repo_id="local/indoor_search", fps=m0["fps"], features=features, root=a.out, robot_type="indoor_drone")
+    total = 0
+    for d, m in keep:
+        z = np.load(f"{d}/data.npz"); state, action, t = z["state"].astype(np.float32), z["action"].astype(np.float32), z["t"]
+        times = repeats(t, m["fps"]); n = seen = 0
+        for i, (front, mp) in enumerate(zip(frames(f"{d}/front.mp4"), frames(f"{d}/map.mp4"))):
+            if i >= len(state): break
+            seen += 1
+            for _ in range(times[i]):
+                ds.add_frame({"observation.images.front": front, "observation.images.map": mp,
+                              "observation.state": state[i], "action": action[i], "task": m["task"]}); n += 1
+        if seen != len(state): print(f"  {os.path.basename(d[:-1])}: {len(state)} rows but {seen} video frames: used {seen}")
+        ds.save_episode(); total += n
+        print(f"  {os.path.basename(d[:-1])}: '{m['task']}' ({m['outcome']}), {n} frames")
+    ds.finalize()
+    print(f"dataset: {len(keep)} episodes, {total} frames ({total / m0['fps'] / 60:.1f} min) -> {a.out}")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(); ap.add_argument("--out", default=f"{HERE}/lerobot/indoor_search"); ap.add_argument("--skip-interrupted", action="store_true")
+    ap.add_argument("--min-seconds", type=float, default=10.0, help="shorter episodes teach nothing (a command cut off at once)")
+    main(ap.parse_args())

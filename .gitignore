@@ -26,3 +26,12 @@ phase3/models/
 phase3/gcs/logs/
 # depth patches of every YOLO box (large): made by person_node.py, used by score_people.py --relocate
 phase3/runs/person/*_boxes.npy
+
+# Expert demonstrations (videos, large): made by phase4/run_demos.py
+phase4/demos/
+# LeRobot dataset made from phase4/demos/ by phase4/to_lerobot.py
+phase4/lerobot/
+# zip + dataset-metadata.json for "kaggle datasets create/version"
+phase4/kaggle_upload/
+# recordings from before the camera-facing fix (issue 45), not used for training
+phase4/demos_old/

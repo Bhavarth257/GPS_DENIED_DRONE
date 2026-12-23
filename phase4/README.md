@@ -10,7 +10,7 @@ The VLA learns to do the same from the same text.
 | Part | What | Size |
 |---|---|---|
 | task | the command as typed: "search floor 2" | text |
-| front | camera picture | 320 x 180, 10 per simulated second |
+| front | camera picture | 320 x 180, 10 per simulated second in the finished dataset |
 | map | mapped area around the drone, nose up, this episode's path in blue | 128 x 128 px = 12.8 m |
 | state | x, y, z (building frame), sin and cos of heading, floor, battery | 7 numbers |
 | action | forward, left, up (m/s), turn (rad/s), in the drone's own frame | 4 numbers |
@@ -22,23 +22,26 @@ The VLA learns to do the same from the same text.
 
 ## Steps
 
-1. **Recorder** (done, checked offline): one episode per command, ends on "Finished searching", landing, error or a new command.
-2. **Demo runner** (next): for each training building, start the stack with the recorder, send a command, wait, land, stop.
-   Commands in several phrasings ("search floor 2", "search the second floor", "look for people on floor two").
-3. **Pilot data:** 10 training buildings, floors 0 and 1 = 20 single-floor searches, about 8 hours of simulation.
-4. **Convert** (`to_lerobot.py`): demo folders -> LeRobot dataset (`LeRobotDataset.create`, `add_frame`, `save_episode`, `finalize`).
-5. **Train SmolVLA** on the pilot data, check it on one validation floor, then collect the rest (40 buildings).
-6. **pi0.5** on the same dataset, on a bigger GPU.
-7. **VLA pilot node:** camera + map + state + text in, velocity out, safety filter always on.
+1. **Recorder** (`demo_recorder.py`): done, tested in flight. One episode per command; it ends on "Finished searching", landing, an error or a new command.
+2. **Demo runner** (`run_demos.py`): done, tested in flight. For each building it starts the simulator, sends commands in varied phrasings and records them. Some searches are called home partway, so going home is a real flight.
+3. **Converter** (`to_lerobot.py`): done. Turns the recordings into a LeRobot dataset with an even 10 frames per second.
+4. **Training on Kaggle** (`kaggle_train_smolvla.ipynb`): tested with a 200-step run. No useful model yet.
+5. **Pilot data** (next): 10 training buildings, floors 0 and 1 = 20 single-floor searches, about 8 hours of simulation. First, the sideways swinging after repeated take-offs at the entrance has to be fixed.
+6. **Train SmolVLA** on the pilot data, check it on one validation floor, then record the remaining training buildings.
+7. **pi0.5** on the same dataset, on a bigger GPU.
+8. **VLA pilot node:** camera + map + state + text in, velocity out, safety filter always on.
 
 ## Compute: where training runs
 
-SmolVLA fine-tuning needs about 10-16 GB of GPU memory (LeRobot hardware guide; vision encoder frozen, small batch).
-The laptop's RTX 3050 has 4 GB, so **training cannot run on the laptop**. Options: a university GPU, a free cloud GPU
-(Kaggle or Colab, 16 GB T4, time-limited), or a rented one. The laptop collects the data (it needs the simulator anyway)
-and runs the trained model. pi0.5 needs more (about 22 GB+ for LoRA, to be checked when we get there).
+SmolVLA trains on a free Kaggle GPU (Tesla T4, 16 GB), so the laptop stays free for the simulator.
 
-## Budget
+| Where | Batch size | GPU memory | Speed |
+|---|---|---|---|
+| Laptop, RTX 3050 4 GB | 8 | 2.9 GB | 13 samples per second |
+| Kaggle, Tesla T4 16 GB | 32 | 8.9 GB | about 14 samples per second, including start-up and saving |
 
-A single-floor search takes about 8-12 simulated minutes, about 20-28 minutes of real time (the simulator runs at ~0.43x).
-40 buildings x 5 floors = 200 searches would be about 80 hours. Start with the pilot (20) and see what the VLA needs.
+- The T4 needs the vision-language part in fp32 with fp16 mixed precision. With the default bf16 it was four to five times slower.
+- A run of 15,000 steps should take about 9.5 hours, within Kaggle's 12-hour session limit.
+- pi0.5 needs more memory (about 22 GB or more, still to be checked).
+
+How these numbers were found: [engineering log](../issues_faced.md), entries 45 to 47.

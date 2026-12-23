@@ -14,9 +14,10 @@ Sends (all JSON in std_msgs/String, through the radio to the ground station):
    /drone/event      what happened: take-off, rooms searched, floor explored, replies to commands, warnings
    /drone/map_delta  the map of a floor as a small picture, every 2 simulated seconds
    /drone/setpoint   what was asked of PX4 (target, velocity, heading) and where we are, 20 a simulated second: for the demo recorder
+The drone faces the way it flies (turns on the spot first), so the front camera sees where it goes.
 Every horizontal move goes through the safety filter, except the tour, which keeps its tested pilot (door centring, 0.45 m planned clearance).
 The simulator's true position is read only for the clock (one target per simulated step) and to warn when our position is wrong."""
-import argparse, base64, json, math, os, re, socket, sys, threading, time
+import argparse, base64, json, math, os, random, re, socket, sys, threading, time
 from collections import deque
 import cv2, numpy as np, rclpy
 from nav_msgs.msg import Odometry
@@ -32,6 +33,9 @@ ACC, V_SAFE, LOOK_S = 0.9, 0.6, 10.0          # m/s2 pilot acceleration; m/s spe
 TELEOP = dict(vx=0.6, vy=0.5, vz=0.3, wz=0.5)  # top speeds for the keys: m/s, m/s, m/s, rad/s
 ENDURANCE_S, GO_HOME_AT = 25 * 60, 15.0       # simulated battery: full flight time, and the % at which it flies home by itself at the latest
 HOME_SPEED, HOME_SPARE = 0.4, 5.0             # earlier if the way home needs more: planned at 0.4 m/s (val_00: 86 m home took 180 s = 0.48 m/s), plus 5 % for landing
+TURN_W, FACE_MIN, FACE_TOL = 0.8, 0.5, 0.1     # facing the way it flies (for the camera, and the VLA that learns from it): turn rad/s, shortest move
+                                              # that gets a turn first (m), and how close the real heading must come (rad)
+wrap = lambda a: (a + math.pi) % (2 * math.pi) - math.pi
 HELP = ("take off | land | hold | go home | teleop | search the building | search floor 2 | search floors 1 and 3 | "
         "resume (the last search, after a battery swap) | explore this floor | status")
 WORDS = {"ground": 0, "zero": 0, "first": 1, "one": 1, "second": 2, "two": 2, "third": 3, "three": 3, "fourth": 4, "four": 4, "top": None}
@@ -210,21 +214,38 @@ class Commander:
             yield goal, (0, 0, 0), None, (0, 0, 0)
         self.event("takeoff", f"Flying at {BL.FLY:.2f} m.")
 
-    def line(self, p0, p1, vmax, exact=True):
-        """The tour pilot's straight line (from fly_building.py): speed up, cruise, slow down, then settle on the end point."""
-        p0, p1 = np.array(p0), np.array(p1); D = np.linalg.norm(p1 - p0); u = (p1 - p0) / max(D, 1e-6); v = min(vmax, math.sqrt(D * ACC)); ta = v / ACC; T = D / v + ta; t0 = self.now()
+    def line(self, p0, p1, vmax, exact=True, face=True):
+        """The tour pilot's straight line (from fly_building.py): turn to face it (moves over FACE_MIN), speed up, cruise, slow down, then settle on the end point."""
+        p0, p1 = np.array(p0), np.array(p1); D = np.linalg.norm(p1 - p0); u = (p1 - p0) / max(D, 1e-6); yaw = None
+        if face and math.hypot(*(p1 - p0)[:2]) > FACE_MIN: yaw = math.atan2(*(p1 - p0)[1::-1]); yield from self.face(p0, yaw)
+        v = min(vmax, math.sqrt(D * ACC)); ta = v / ACC; T = D / v + ta; t0 = self.now()
         while (t := self.now() - t0) < T:
             s, w = (.5 * ACC * t * t, ACC * t) if t < ta else (D - .5 * ACC * (T - t) ** 2, ACC * (T - t)) if t > T - ta else (v * (t - ta / 2), v)
             if np.linalg.norm(self.local - (p0 + u * s)) > 1.0: raise RuntimeError("more than 1 m off the planned line")
-            yield p0 + u * s, u * w, None, u * (ACC if t < ta else -ACC if t > T - ta else 0)
+            yield p0 + u * s, u * w, yaw, u * (ACC if t < ta else -ACC if t > T - ta else 0)
         tol, vtol, limit = (.06, .12, 8) if exact else (.20, .40, 3); t0 = self.now(); good = 0
         while self.now() - t0 < limit and good < 5:
-            yield p1, (0, 0, 0), None, (0, 0, 0)
+            yield p1, (0, 0, 0), yaw, (0, 0, 0)
             good = good + 1 if np.linalg.norm(self.local - p1) < tol and self.speed < vtol else 0
 
+    def face(self, at, yaw):
+        """Turn on the spot to heading `yaw` at TURN_W, holding `at`, until the real heading is within FACE_TOL (at most 10 s)."""
+        at = np.array(at, float); y, t0 = self.yaw, self.now()
+        while self.now() - t0 < 10:
+            e = wrap(yaw - y)
+            if abs(e) < 1e-3 and abs(wrap(yaw - self.heading())) < FACE_TOL: return
+            y += max(-TURN_W * self.dt, min(TURN_W * self.dt, e)); yield at, (0, 0, 0), y, (0, 0, 0)
+
+    def ahead(self, pts, d=1.0):
+        """Heading towards the first of `pts` at least d m away (level distance), or None when all are closer: where to look while flying a path."""
+        for p in pts:
+            v = np.asarray(p[:2], float) - self.local[:2]
+            if math.hypot(*v) >= d: return math.atan2(v[1], v[0])
+        return None
+
     def look_around(self, at, s):
-        t, y0 = self.now(), self.yaw
-        while self.now() - t < s: yield at, (0, 0, 0), y0 + 2 * math.pi * (self.now() - t) / s, (0, 0, 0)
+        t, y0, way = self.now(), self.yaw, random.choice((-1, 1))                # one full turn, left or right
+        while self.now() - t < s: yield at, (0, 0, 0), y0 + way * 2 * math.pi * (self.now() - t) / s, (0, 0, 0)
         t = self.now()
         while self.now() - t < 2: yield at, (0, 0, 0), y0, (0, 0, 0)
 
@@ -235,7 +256,7 @@ class Commander:
         fresh = [m for w, m in self.scans if w > t][-3:]
         found, why = DF.find(np.vstack([DF.points(m) for m in fresh]), self.local, self.heading(), door, self.levels[door["floor"]]) if fresh else (None, "no scans")
         if not found: return np.zeros(3)
-        dx = np.array([*found["shift"], 0.0]); yield from self.line(at, np.array(at) + dx, .3); return dx
+        dx = np.array([*found["shift"], 0.0]); yield from self.line(at, np.array(at) + dx, .3, face=False); return dx
 
     def in_background(self, job, what):
         """Run a slow job (seconds) in a thread while the drone keeps its place. The flying loop must never stop: PX4 leaves offboard
@@ -318,7 +339,9 @@ class Commander:
             if not path: path = None; yield np.array([*pos, z]), (0, 0, 0), None, (0, 0, 0); continue
             with self.lock: seen = float(self.map.floors[k].known_free(EX.PLAN_LOW).sum() * MP.RES ** 2)
             self.mission = f"exploring floor {k}: {seen:.0f} m2 seen, {len(ex.done)} goals given up"
-            yield self.filtered(path[0], z)
+            yaw = self.ahead(path)
+            if yaw is not None and abs(wrap(yaw - self.yaw)) > 0.8: yield from self.face(np.array([*pos, z]), yaw); best = (best[0], self.now()); continue
+            yield self.filtered(path[0], z, yaw=yaw)
             g = np.linalg.norm(path[-1] - pos)
             if g < best[0] - .1: best = (g, self.now())
             elif self.now() - best[1] > 8: ex.done.append(tuple(goal)); path = goal = None
@@ -345,12 +368,16 @@ class Commander:
         if not self.armed(): self.event("info", "Already on the ground."); return
         self.mode = "going home"; route, length = self.home_route(); self.event("home", f"Going home along my own path: {length:.0f} m.")
         for n, p in enumerate(route[1:]):
-            self.mission = f"going home: {n}/{len(route) - 1}"; t1 = self.now()
+            self.mission = f"going home: {n}/{len(route) - 1}"
+            yaw = self.ahead(route[n + 1:])                                      # look along the way back; a big turn is made on the spot first
+            if yaw is not None and abs(wrap(yaw - self.yaw)) > 0.8: yield from self.face(self.local.copy(), yaw)
+            t1 = self.now()
             while np.linalg.norm(self.local - p) > (.15 if n == len(route) - 2 else .3):
                 if self.now() - t1 > 20: raise RuntimeError("stuck on the way home")
+                yaw = self.ahead(route[n + 1:])
                 if abs(p[2] - self.local[2]) > 0.15:                             # stairs: follow the path we flew, slowly, no filter (it was safe)
-                    dv = p - self.local; yield self.local + dv / max(np.linalg.norm(dv), 1e-6) * min(.3, np.linalg.norm(dv)), (0, 0, 0), None, (0, 0, 0)
-                else: yield self.filtered(p[:2], p[2])
+                    dv = p - self.local; yield self.local + dv / max(np.linalg.norm(dv), 1e-6) * min(.3, np.linalg.norm(dv)), (0, 0, 0), yaw, (0, 0, 0)
+                else: yield self.filtered(p[:2], p[2], yaw=yaw)
         self.mission = ""
         if land: yield from self.land()
 
