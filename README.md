@@ -353,6 +353,8 @@ indoor_drone/
 │   ├── run_demos.py                      Flies searches and records them
 │   ├── demo_recorder.py                  Records camera, map, position and actions
 │   ├── to_lerobot.py                     Converts recordings to a LeRobot dataset
+│   ├── phrases.txt                       Sentences the VLA is trained with
+│   ├── phrases.py                        Checks that list
 │   ├── make_kaggle_notebook.py           Writes the training notebook
 │   ├── kaggle_train_smolvla.ipynb        Trains SmolVLA on Kaggle
 │   ├── vla_server.py                     Runs the trained model

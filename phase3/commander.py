@@ -54,7 +54,9 @@ def understand(text, floors):
     if has("explore"): return "explore", None
     if has("resume", "continue", "carry on", "keep going"): return "resume", None
     if has("status", "where are you", "report"): return "status", None
-    if has("search", "find", "look for", "check", "sweep", "scan", "inspect"):
+    # questions and descriptions ("is anybody hurt on floor 1?") are a search only when they name the place
+    asks = has("anybody", "anyone", "somebody", "someone", "people", "person", "survivors", "hurt", "injured", "trapped", "empty", "who") and has("floor", "floors", "level", "storey", "building")
+    if asks or has("search", "find", "look for", "check", "sweep", "scan", "inspect"):
         nums = [int(n) for n in re.findall(r"\b(\d)(?:st|nd|rd|th)?\b", t)] + [floors - 1 if WORDS[w] is None else WORDS[w] for w in WORDS if f" {w} " in t]
         nums = sorted({n for n in nums if 0 <= n < floors})
         if has("floor", "floors", "level", "storey") and nums: return "search", nums

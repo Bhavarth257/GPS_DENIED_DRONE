@@ -425,6 +425,12 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 - **Also checked:** stops 0.40 m from a wall when the model flies straight at it (propeller tips at 0.373 m); gives up when the model does nothing for 40 s or answers with invalid numbers.
 - **Not tested yet:** the real model's speed and memory beside the simulator (1.4 GB of GPU memory is free, so it may have to run on the processor), and any real flight. Both wait until the pilot recording is done, so that it is not disturbed.
 
+### 51. "is anybody hurt on floor 1?" was not understood
+- **Two parts:** the commander's word check only knew words like search, find and check; and the VLA would have seen only about 10 kinds of sentence in training.
+- **Fix 1 (`phase3/commander.py`, `understand()`):** words like anybody, person, hurt, empty or who now mean a search, but only when a floor or the building is named. Without that, "who are you?" would have searched the whole building. Checked with 23 commands and all sentences of the running recording.
+- **Fix 2 (`phase4/phrases.txt`, `phrases.py`, `to_lerobot.py`):** the operator's own sentences go into a list, and the converter gives every 5 s of a flight another sentence from it. No new flights needed: a search of floor 1 is the right example for every way to ask for it. `python3 phrases.py` checks the list.
+- **Not known yet:** how well the trained VLA handles sentences outside the list.
+
 ---
 
 ## Problems found in the plan itself

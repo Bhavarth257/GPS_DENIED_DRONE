@@ -10,10 +10,13 @@ misses some, and saved only 8 a second before issue 47; the true time of every f
   action                     forward, left, up (m/s), turn (rad/s): what the expert asked for, in the drone's frame
   task                       the operator's words ("search the first floor")
 Episodes that failed are left out; "interrupted" ones (a new command came) are kept unless --skip-interrupted:
-the drone was doing the right thing for those words until the new command. Episodes under --min-seconds are left out."""
-import argparse, glob, json, os, shutil
+the drone was doing the right thing for those words until the new command. Episodes under --min-seconds are left out.
+Sentences: a flight for "search floor 1" is right for every other way of saying it too. So every 5 seconds of a flight get another sentence
+from phrases.txt (one time in four the typed one). --typed-only: keep only what was typed."""
+import argparse, glob, json, os, random, re, shutil
 import av, numpy as np
 from lerobot.datasets import LeRobotDataset
+import phrases as PH
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -30,8 +33,13 @@ def repeats(t, fps):
     near = np.where(grid - t[j - 1] <= t[j] - grid, j - 1, j); return np.bincount(near, minlength=len(t))
 
 
+def floor_of(m):
+    """The floor a search was for, from the commander's own words ("Searching floor 1: ..."), or None."""
+    hit = [re.match(r"Searching floor (\d)", e["text"]) for e in m["events"] if e["kind"] == "search"]; return int(hit[0][1]) if hit and hit[0] else None
+
+
 def main(a):
-    eps = sorted(d for d in glob.glob(f"{HERE}/demos/*/") if os.path.exists(f"{d}/meta.json"))
+    eps = sorted(d for d in glob.glob(f"{a.demos}/*/") if os.path.exists(f"{d}/meta.json"))
     metas = [json.load(open(f"{d}/meta.json")) for d in eps]
     keep = [(d, m) for d, m in zip(eps, metas) if not m["outcome"].startswith("failed") and not (a.skip_interrupted and m["outcome"].startswith("interrupted"))]
     span = lambda d: float(np.ptp(np.load(f"{d}/data.npz")["t"]))
@@ -47,24 +55,27 @@ def main(a):
     }
     if os.path.exists(a.out): shutil.rmtree(a.out)                        # made again from demos/ every time
     ds = LeRobotDataset.create(repo_id="local/indoor_search", fps=m0["fps"], features=features, root=a.out, robot_type="indoor_drone")
-    total = 0
+    total = 0; words = {} if a.typed_only else PH.load(); used = set()
     for d, m in keep:
+        rng = random.Random(os.path.basename(d[:-1])); k = floor_of(m); vary = m["command"] in words and (m["command"] != "search" or k is not None); task = m["task"]
         z = np.load(f"{d}/data.npz"); state, action, t = z["state"].astype(np.float32), z["action"].astype(np.float32), z["t"]
         times = repeats(t, m["fps"]); n = seen = 0
         for i, (front, mp) in enumerate(zip(frames(f"{d}/front.mp4"), frames(f"{d}/map.mp4"))):
             if i >= len(state): break
             seen += 1
             for _ in range(times[i]):
+                if n % (5 * m["fps"]) == 0: task = PH.pick(words, m["command"], k, rng) if vary and rng.random() < .75 else m["task"]; used.add(task)
                 ds.add_frame({"observation.images.front": front, "observation.images.map": mp,
-                              "observation.state": state[i], "action": action[i], "task": m["task"]}); n += 1
+                              "observation.state": state[i], "action": action[i], "task": task}); n += 1
         if seen != len(state): print(f"  {os.path.basename(d[:-1])}: {len(state)} rows but {seen} video frames: used {seen}")
         ds.save_episode(); total += n
         print(f"  {os.path.basename(d[:-1])}: '{m['task']}' ({m['outcome']}), {n} frames")
     ds.finalize()
-    print(f"dataset: {len(keep)} episodes, {total} frames ({total / m0['fps'] / 60:.1f} min) -> {a.out}")
+    print(f"{len(used)} different sentences"); print(f"dataset: {len(keep)} episodes, {total} frames ({total / m0['fps'] / 60:.1f} min) -> {a.out}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--out", default=f"{HERE}/lerobot/indoor_search"); ap.add_argument("--skip-interrupted", action="store_true")
+    ap.add_argument("--demos", default=f"{HERE}/demos"); ap.add_argument("--typed-only", action="store_true", help="no extra sentences from phrases.txt")
     ap.add_argument("--min-seconds", type=float, default=10.0, help="shorter episodes teach nothing (a command cut off at once)")
     main(ap.parse_args())

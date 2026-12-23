@@ -2,6 +2,8 @@
 
 Plan's exit check: **the VLA completes a single-floor search on the validation buildings.**
 
+A search counts as completed when the drone enters at least 80% of the floor's rooms, touches nothing, and comes back to the start by itself. This rule was fixed on 2026-12-23, before the first VLA flight.
+
 The classical stack (Phase 3) is the expert. It flies missions from text commands; a recorder keeps what it saw and what it did.
 The VLA learns to do the same from the same text.
 
