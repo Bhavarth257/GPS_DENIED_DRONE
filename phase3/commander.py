@@ -17,7 +17,7 @@ Sends (all JSON in std_msgs/String, through the radio to the ground station):
 The drone faces the way it flies (turns on the spot first), so the front camera sees where it goes.
 Every horizontal move goes through the safety filter, except the tour, which keeps its tested pilot (door centring, 0.45 m planned clearance).
 The simulator's true position is read only for the clock (one target per simulated step) and to warn when our position is wrong."""
-import argparse, base64, json, math, os, random, re, socket, sys, threading, time
+import argparse, base64, json, math, os, re, socket, sys, threading, time
 from collections import deque
 import cv2, numpy as np, rclpy
 from nav_msgs.msg import Odometry
@@ -37,7 +37,7 @@ TURN_W, FACE_MIN, FACE_TOL = 0.8, 0.5, 0.1     # facing the way it flies (for th
                                               # that gets a turn first (m), and how close the real heading must come (rad)
 wrap = lambda a: (a + math.pi) % (2 * math.pi) - math.pi
 HELP = ("take off | land | hold | go home | teleop | search the building | search floor 2 | search floors 1 and 3 | "
-        "resume (the last search, after a battery swap) | explore this floor | status")
+        "resume (the last search, after a battery swap) | explore this floor | turn left | turn right 45 | turn around | rotate 360 | status")
 WORDS = {"ground": 0, "zero": 0, "first": 1, "one": 1, "second": 2, "two": 2, "third": 3, "three": 3, "fourth": 4, "four": 4, "top": None}
 
 
@@ -54,6 +54,11 @@ def understand(text, floors):
     if has("explore"): return "explore", None
     if has("resume", "continue", "carry on", "keep going"): return "resume", None
     if has("status", "where are you", "report"): return "status", None
+    if has("turn", "rotate", "spin", "look left", "look right", "look around") and not has("floor", "floors", "level", "storey", "building"):
+        num = re.search(r"\b(\d{1,4})\b", t); right = has("right", "clockwise") and not has("anti clockwise", "counter clockwise")
+        deg = int(num[1]) if num else 180 if has("around", "back", "half") and not has("look around") else 90 if has("left", "right") else 360
+        if not 1 <= deg <= 720: return None, "I can turn between 1 and 720 degrees at a time."
+        return "turn", -deg if right else deg                                    # left is positive, like the heading
     # questions and descriptions ("is anybody hurt on floor 1?") are a search only when they name the place
     asks = has("anybody", "anyone", "somebody", "someone", "people", "person", "survivors", "hurt", "injured", "trapped", "empty", "who") and has("floor", "floors", "level", "storey", "building")
     if asks or has("search", "find", "look for", "check", "sweep", "scan", "inspect"):
@@ -246,10 +251,20 @@ class Commander:
         return None
 
     def look_around(self, at, s):
-        t, y0, way = self.now(), self.yaw, random.choice((-1, 1))                # one full turn, left or right
+        t, y0, way = self.now(), self.yaw, 1                                     # one full turn, always left: a random side gave the VLA nothing to learn (issue 56)
         while self.now() - t < s: yield at, (0, 0, 0), y0 + way * 2 * math.pi * (self.now() - t) / s, (0, 0, 0)
         t = self.now()
         while self.now() - t < 2: yield at, (0, 0, 0), y0, (0, 0, 0)
+
+    def turn(self, deg):
+        """Operator's "turn left 90": turn on the spot by that much from the real heading, then hold. Checked against the real heading at the end."""
+        at, y0, goal, t = np.array(self.local, float), self.heading(), math.radians(deg), self.now(); self.mode = "turning"; need = abs(goal) / TURN_W
+        done, last = 0.0, y0
+        while self.now() - t < need + 6 and not (self.now() - t > need and abs(done - goal) < 0.02):
+            yield at, (0, 0, 0), y0 + goal * min((self.now() - t) / max(need, 1e-6), 1.0), (0, 0, 0)
+            h = self.heading(); done += wrap(h - last); last = h
+        self.event("done", f"Turned {'left' if done > 0 else 'right'} {abs(math.degrees(done)):.0f} degrees. Holding." + (" Say 'resume' to go on with the search." if self.plan else ""))
+        yield from self.hold(at)
 
     def centre_door(self, at, door):
         """In front of a door: three fresh LiDAR scans, find the door's middle (door_finder.py), slide onto it."""
@@ -412,14 +427,16 @@ class Commander:
             p = self.local; return self.event("reply", f"{self.mode}; floor {self.floor()}, x {p[0]:.1f} y {p[1]:.1f}, {p[2] - self.level():.1f} m up; battery {self.battery:.0f}%; {len(self.crumbs)} path points.")
         if action == "land" and not flying: return self.event("reply", "I am on the ground.")
         if action == "hold" and not flying: return self.event("reply", "I am on the ground.")
+        if action == "turn" and not flying: return self.event("reply", "I am on the ground. Say 'take off' first.")
         if action == "takeoff" and flying: return self.event("reply", "I am already flying.")
         if action == "resume" and not self.plan: return self.event("reply", "There is no unfinished search to resume.")
         if self.gen: self.gen.close()
         self.mission = ""
         self.gen = dict(takeoff=lambda: self._then_hold(self.takeoff()), hold=lambda: self.hold(), land=lambda: self.land(), home=lambda: self.go_home(),
-                        teleop=lambda: self.teleop_mode(), explore=lambda: self.explore(), search=lambda: self.search(arg), resume=lambda: self.search(None, resume=True))[action]()
+                        teleop=lambda: self.teleop_mode(), explore=lambda: self.explore(), search=lambda: self.search(arg), resume=lambda: self.search(None, resume=True), turn=lambda: self.turn(arg))[action]()
+        floors, deg = (arg or [], 0) if action == "search" else ([], arg if action == "turn" else 0)      # arg is a list of floors for a search, a number for a turn
         self.event("reply", {"takeoff": "Taking off.", "hold": "Holding here.", "land": "Landing here.", "home": "Going home.", "teleop": "Teleop: you have control (W A S D, Q E, R F).",
-                             "explore": "Exploring this floor.", "resume": f"Resuming the search at step {self.plan['next'] if self.plan else 0}.", "search": "Searching " + ("the building." if len(arg or []) == len(self.levels) else f"floor(s) {arg}.")}[action])
+                             "explore": "Exploring this floor.", "turn": f"Turning {'right' if deg < 0 else 'left'} {abs(deg)} degrees.", "resume": f"Resuming the search at step {self.plan['next'] if self.plan else 0}.", "search": "Searching " + ("the building." if len(floors) == len(self.levels) else f"floor(s) {floors}.")}[action])
 
     def _then_hold(self, g): yield from g; yield from self.hold()
 

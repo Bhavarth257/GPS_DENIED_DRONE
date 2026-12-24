@@ -33,5 +33,9 @@ phase4/demos/
 phase4/lerobot/
 # zip + dataset-metadata.json for "kaggle datasets create/version"
 phase4/kaggle_upload/
+# trained models, downloaded from Kaggle
+phase4/models/
 # recordings from before the camera-facing fix (issue 45), not used for training
 phase4/demos_old/
+# recordings of validation buildings, for check_vla.py, never used for training
+phase4/demos_val/

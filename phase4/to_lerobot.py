@@ -12,11 +12,14 @@ misses some, and saved only 8 a second before issue 47; the true time of every f
 Episodes that failed are left out; "interrupted" ones (a new command came) are kept unless --skip-interrupted:
 the drone was doing the right thing for those words until the new command. Episodes under --min-seconds are left out.
 Sentences: a flight for "search floor 1" is right for every other way of saying it too. So every 5 seconds of a flight get another sentence
-from phrases.txt (one time in four the typed one). --typed-only: keep only what was typed."""
+from phrases.txt (one time in four the typed one). --typed-only: keep only what was typed.
+Map marks (map_marks.py): seen floor and the whole path are drawn on the recorded map pictures. A "go home" goes on with the marks of the
+search before it, as in flight. --no-marks: the pictures as recorded (the pilot model of 2026-12-23 was trained that way)."""
 import argparse, glob, json, os, random, re, shutil
 import av, numpy as np
 from lerobot.datasets import LeRobotDataset
 import phrases as PH
+from map_marks import Marks
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -55,14 +58,15 @@ def main(a):
     }
     if os.path.exists(a.out): shutil.rmtree(a.out)                        # made again from demos/ every time
     ds = LeRobotDataset.create(repo_id="local/indoor_search", fps=m0["fps"], features=features, root=a.out, robot_type="indoor_drone")
-    total = 0; words = {} if a.typed_only else PH.load(); used = set()
+    total = 0; marks, where = None, None; words = {} if a.typed_only else PH.load(); used = set()
     for d, m in keep:
         rng = random.Random(os.path.basename(d[:-1])); k = floor_of(m); vary = m["command"] in words and (m["command"] != "search" or k is not None); task = m["task"]
         z = np.load(f"{d}/data.npz"); state, action, t = z["state"].astype(np.float32), z["action"].astype(np.float32), z["t"]
         times = repeats(t, m["fps"]); n = seen = 0
+        if m["command"] == "search" or m["building"] != where: marks, where = Marks(), m["building"]         # one search per flight: a search starts a new flight
         for i, (front, mp) in enumerate(zip(frames(f"{d}/front.mp4"), frames(f"{d}/map.mp4"))):
             if i >= len(state): break
-            seen += 1
+            seen += 1; mp = mp if a.no_marks else marks.add(mp, state[i])
             for _ in range(times[i]):
                 if n % (5 * m["fps"]) == 0: task = PH.pick(words, m["command"], k, rng) if vary and rng.random() < .75 else m["task"]; used.add(task)
                 ds.add_frame({"observation.images.front": front, "observation.images.map": mp,
@@ -77,5 +81,6 @@ def main(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--out", default=f"{HERE}/lerobot/indoor_search"); ap.add_argument("--skip-interrupted", action="store_true")
     ap.add_argument("--demos", default=f"{HERE}/demos"); ap.add_argument("--typed-only", action="store_true", help="no extra sentences from phrases.txt")
+    ap.add_argument("--no-marks", action="store_true", help="map pictures as recorded, without seen floor and whole path")
     ap.add_argument("--min-seconds", type=float, default=10.0, help="shorter episodes teach nothing (a command cut off at once)")
     main(ap.parse_args())

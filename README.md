@@ -169,7 +169,7 @@ flowchart LR
 
 ### Command center
 
-The operator works from a web page with the live map, camera, people found, drone status and mission log. The drone takes buttons, typed commands or keyboard control.
+The operator works from a web page with the live map, camera, people found, drone status and mission log. The drone takes typed commands; after typing `teleop` it is flown with the keyboard.
 
 ![Command center during a live search](docs/images/command_center.png)
 
@@ -190,7 +190,7 @@ A generator creates 55 different five-floor buildings with rooms, furniture, sta
 | 1 | Drone and sensors in the simulator | Done |
 | 2 | Building generator and radio model | Done |
 | 3 | Classical search system and command center | Working; person search passed in 3 of 5 validation buildings |
-| 4 | Record demonstrations and train the VLA | In progress: recording and cloud training both tested, no trained model yet |
+| 4 | Record demonstrations and train the VLA | In progress: first model trained on 20 flights. Its first flight in a new building entered 1 of 9 rooms; it is being improved |
 | 5 | Improve the VLA with corrections and richer commands | Planned |
 | 6 | Final evaluation on the unseen test buildings | Planned |
 
@@ -312,7 +312,7 @@ indoor_drone/
 │   │   ├── server.py                     Starts everything and serves the web page
 │   │   └── static/
 │   │       ├── index.html                The page
-│   │       ├── app.js                    Live map, camera, status and buttons
+│   │       ├── app.js                    Live map, camera, status and typed commands
 │   │       └── layout.js                 Movable panels
 │   ├── floor_manager_node.py             Drift correction during a flight
 │   ├── floor_manager.py                  Which floor, and the correct height
@@ -357,6 +357,7 @@ indoor_drone/
 │   ├── phrases.py                        Checks that list
 │   ├── make_kaggle_notebook.py           Writes the training notebook
 │   ├── kaggle_train_smolvla.ipynb        Trains SmolVLA on Kaggle
+│   ├── map_marks.py                      Draws seen floor and path on the map picture
 │   ├── vla_server.py                     Runs the trained model
 │   ├── vla_commander.py                  Lets the model fly the drone
 │   └── check_vla.py                      Compares the model with the expert

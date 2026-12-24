@@ -27,11 +27,12 @@ The VLA learns to do the same from the same text.
 1. **Recorder** (`demo_recorder.py`): done, tested in flight. One episode per command; it ends on "Finished searching", landing, an error or a new command.
 2. **Demo runner** (`run_demos.py`): done, tested in flight. One flight per floor, with a fresh start of the simulator: it sends commands in varied phrasings and records them. A failed flight is tried once more, and a restart continues where it stopped. Some searches are called home partway, so going home is a real flight.
 3. **Converter** (`to_lerobot.py`): done. Turns the recordings into a LeRobot dataset with an even 10 frames per second.
-4. **Training on Kaggle** (`kaggle_train_smolvla.ipynb`): tested with a 200-step run. No useful model yet.
+4. **Training on Kaggle** (`kaggle_train_smolvla.ipynb`): first real run on 2026-12-23: 15,000 steps, 8.6 hours (issue 53).
 5. **Pilot data** (recorded 2026-12-23): 10 training buildings, floors 0 and 1 = 20 single-floor flights, 4.6 hours, 120 simulated minutes. Half of them were called home partway. Checks: issue 52.
-6. **VLA pilot** (`vla_server.py`, `vla_commander.py`, `check_vla.py`): written, tested only with a pretend drone and model. Not flown yet.
-7. **Train SmolVLA** on the pilot data, check it on one validation floor, then record the remaining training buildings.
-8. **First VLA flight** on one validation floor, safety filter always on.
+   **Second recording** (started 2026-12-24): floors 0 and 1 of train_10 to train_19 (20 flights), then floors 2, 3 and 4 spread over all 20 buildings (30 flights, 10 per floor), so that the VLA is trained for every floor: issue 57.
+6. **VLA pilot** (`vla_server.py`, `vla_commander.py`, `check_vla.py`): works in the simulator together with the model on the same 4 GB card (issue 54).
+7. **First VLA flight** (2026-12-24, val_00 floor 0): 1 of 9 rooms, went into the same office four times (issue 55).
+8. **Better map picture** (`map_marks.py`): floor already seen is green, the path of the whole flight is blue. Next: more training buildings, then train again.
 9. **pi0.5** on the same dataset, on a bigger GPU.
 
 ## Compute: where training runs

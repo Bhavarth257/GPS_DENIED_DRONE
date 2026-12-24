@@ -100,25 +100,8 @@
     <section class="panel" data-panel="control">
       <h2>Control <span class="grow"></span><span id="modeBadge" style="text-transform:none;letter-spacing:0;color:var(--accent)"></span></h2>
       <div class="controls">
-        <div class="row">
-          <button data-cmd="take off">Take off</button><button data-cmd="hold">Hold</button>
-          <button data-cmd="go home">Go home</button><button data-cmd="land" class="danger">Land</button>
-        </div>
-        <div class="row">
-          <select id="auto" style="flex:1">
-            <option value="search the building">Autonomous: search the building</option>
-            <option value="floor">Autonomous: search one floor</option>
-            <option value="explore this floor">Autonomous: explore this floor (frontiers)</option>
-          </select>
-          <select id="autoFloor" title="floor"></select>
-          <button id="go" class="primary" style="flex:0 0 auto">Start</button>
-          <button data-cmd="resume" style="flex:0 0 auto" title="carry on with the last search, after a battery swap">Resume</button>
-        </div>
-        <div class="row">
-          <button id="teleop" style="flex:0 0 auto">Teleop</button>
-          <span id="keys"><kbd>W</kbd><kbd>S</kbd> fwd/back <kbd>A</kbd><kbd>D</kbd> sideways <kbd>Q</kbd><kbd>E</kbd> turn <kbd>R</kbd><kbd>F</kbd> up/down <kbd>Space</kbd> hold</span>
-        </div>
-        <div class="row"><input id="cmd" placeholder="Command, e.g. search floor 2   (the VLA will read these in Phase 4)" autocomplete="off"><button id="send" style="flex:0 0 auto">Send</button></div>
+        <div class="row"><input id="cmd" placeholder="Type a command, e.g. take off, look for people on floor 0, turn right 45, hold, go home, land" autocomplete="off"><button id="send" style="flex:0 0 auto">Send</button></div>
+        <div id="keys" style="display:none"><kbd>W</kbd><kbd>S</kbd> fwd/back <kbd>A</kbd><kbd>D</kbd> sideways <kbd>Q</kbd><kbd>E</kbd> turn <kbd>R</kbd><kbd>F</kbd> up/down <kbd>Space</kbd> hold</div>
       </div>
     </section>
     <section class="panel" data-panel="people">
@@ -142,7 +125,7 @@
   <section class="panel" data-panel="log"><h2>Mission log</h2><div id="log"></div></section>
 </main>
 
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=2"></script>
 <script src="/static/layout.js"></script>
 </body>
 </html>

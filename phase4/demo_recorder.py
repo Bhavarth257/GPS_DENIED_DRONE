@@ -53,6 +53,7 @@ class Recorder(Node):
 
     def on_command(self, m):
         text = json.loads(m.data).get("text", "").strip(); action, _ = understand(text, len(self.d["levels"]))
+        if action == "turn" and self.ep: self.finish("interrupted by a new command")     # turned by hand: not part of a search
         if action is None or action not in RECORD: return
         if self.ep: self.finish("interrupted by a new command")
         self.start(text, action)

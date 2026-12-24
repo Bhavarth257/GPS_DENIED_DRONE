@@ -9,7 +9,7 @@ import argparse, json, time
 from multiprocessing.connection import Client, Listener
 import numpy as np
 
-ADDRESS, NEED_MB = ("127.0.0.1", 8765), 2000             # free GPU memory needed for the GPU to be chosen (an estimate, not measured yet)
+ADDRESS, NEED_MB = ("127.0.0.1", 8765), 1200             # free GPU memory needed for the GPU to be chosen (measured: the model takes 1100 MB)
 
 
 def connect(): return Client(ADDRESS)
@@ -39,9 +39,11 @@ class Model:
             free = torch.cuda.mem_get_info()[0] / 1e6 if torch.cuda.is_available() else 0; device = "cuda" if free > NEED_MB else "cpu"
             print(f"free GPU memory {free:.0f} MB -> {device}", flush=True)
         self.device = device; from lerobot.configs.policies import PreTrainedConfig
-        cfg = PreTrainedConfig.from_pretrained(folder); cfg.device = device
-        self.policy = SmolVLAPolicy.from_pretrained(folder, config=cfg).to(device).eval()
-        if device == "cpu": self.policy.float()                                  # the processor is slow in bf16
+        cfg = PreTrainedConfig.from_pretrained(folder); cfg.device = "cpu"
+        self.policy = SmolVLAPolicy.from_pretrained(folder, config=cfg).eval()   # on the processor first: loading straight to the GPU needs 1.8 GB for a moment and keeps it
+        self.policy.model.vlm_with_expert.vlm.lm_head = None                     # writes words, never used here
+        self.policy.config.device = device
+        self.policy.to(device) if device == "cuda" else self.policy.float()      # the processor is slow in bf16
         self.pre, self.post = make_pre_post_processors(self.policy.config, pretrained_path=folder, preprocessor_overrides={"device_processor": {"device": device}})
         print(f"model on {device}: {sum(p.numel() for p in self.policy.parameters()) / 1e6:.0f} M numbers", flush=True)
 

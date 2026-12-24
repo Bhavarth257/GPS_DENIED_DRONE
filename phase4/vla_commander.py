@@ -1,5 +1,5 @@
 """The commander with the VLA as pilot: "search floor 0" is flown by the trained model instead of the planned route.
-   python3 vla_commander.py ../building/worlds/val_00.json [--speed 0.8] [--minutes 15] [--home]
+   python3 vla_commander.py ../building/worlds/val_00.json [--speed 0.8] [--minutes 22] [--home]
 
 Needs vla_server.py running, and the same programs as every flight. The command center starts it in place of commander.py:
    COMMANDER=../phase4/vla_commander.py python3 gcs/server.py          (in phase3/)
@@ -24,16 +24,16 @@ from std_msgs.msg import String
 from commander import Commander, wrap
 from demo_recorder import FPS, FRONT, KP, V_MAX, W_MAX, Recorder
 import vla_server as VS
+from map_marks import Marks
 
 EVERY, FADE = 1.0, 0.3                       # ask again when the plan is this old; slide over to a new plan in this time (simulated seconds)
-LOW, HIGH, LEAD = 0.6, 2.0, 0.3              # height band above the floor; how far the height target may run ahead of the drone (m)
+LOW, HIGH, LEAD = 1.15, 2.0, 0.3             # height band above the floor (the expert flies at 1.25; chair backs reach 0.94); how far the height target may run ahead of the drone (m)
 DONE_M, AWAY_M, DONE_S, STUCK_S, SILENT_S = 0.7, 2.0, 4.0, 40.0, 90.0      # SILENT_S: real seconds
 
 
-def observe(view, s, rgb):
-    """The two pictures and the state, exactly as demo_recorder.py records them and to_lerobot.py passes them on."""
+def observe(map_, s, rgb):
+    """The two pictures and the state, exactly as demo_recorder.py records them and to_lerobot.py passes them on. map_: from VLACommander.picture()."""
     p = s["pos"]; front = cv2.resize(rgb, FRONT, interpolation=cv2.INTER_AREA)
-    map_ = Recorder.map_crop(view, s)[:, :, ::-1]                                # drawn as BGR for the video file; the model sees RGB
     return front, map_, [p[0], p[1], p[2], math.sin(s["heading"]), math.cos(s["heading"]), s["floor"], s["battery"] / 100]
 
 
@@ -62,9 +62,10 @@ class Plan:
 
 
 class VLACommander(Commander):
-    def __init__(self, building, speed=0.8, minutes=15, home=False):
+    def __init__(self, building, speed=0.8, minutes=22, home=False):
         self.vmax, self.minutes, self.vla_home, self.said = speed, minutes, home, None
         self.img, self.view = None, SimpleNamespace(maps={}, ep=dict(path=[]))
+        self.marks = Marks(); self.marked = os.environ.get("VLA_MARKS", "1") != "0"             # VLA_MARKS=0: for a model trained without map_marks.py (the pilot of 2026-12-23)
         super().__init__(building)
         self.node.create_subscription(Image, "/camera/color/image_raw", lambda m: setattr(self, "img", m), 2)
         self.node.create_subscription(String, "/drone/map_delta", lambda m: Recorder.on_map(self.view, m), 10)
@@ -81,6 +82,11 @@ class VLACommander(Commander):
         if self.gen: self.gen.close()
         self.plan = None; self.gen = self.vla(self.said, action); self.event("reply", f"The VLA flies: '{self.said}'")
 
+    def picture(self, s):
+        """The map picture for the VLA (RGB). Called for every frame in order, because the marks grow with every frame."""
+        crop = Recorder.map_crop(self.view, s)[:, :, ::-1].copy()                 # drawn as BGR for the video file; the model sees RGB
+        return self.marks.add(crop, [*s["pos"], math.sin(s["heading"]), math.cos(s["heading"]), s["floor"]]) if self.marked else crop
+
     # ---------- asking the model (own thread: an answer takes longer than a flying step) ----------
     def asker(self, job):
         try:
@@ -88,7 +94,7 @@ class VLACommander(Commander):
             while job.on:
                 if self.img is None or job.s is None or job.plan.age(self.now()) < EVERY: time.sleep(.01); continue
                 s, m = dict(job.s), self.img; rgb = np.frombuffer(bytes(m.data), np.uint8).reshape(m.height, m.width, 3)
-                actions, took = VS.ask(conn, *observe(self.view, s, rgb), job.text)
+                actions, took = VS.ask(conn, *observe(s["map"], s, rgb), job.text)
                 if not np.isfinite(actions).all(): raise RuntimeError("the VLA answered with numbers that are not finite")
                 job.plan.put(s, actions, self.now(), self.vmax); job.heard = time.time(); job.took.append(took); job.late.append(self.now() - s["t"])
             conn.close()
@@ -103,6 +109,10 @@ class VLACommander(Commander):
         return float(np.clip(np.clip(z, self.local[2] - LEAD, self.local[2] + LEAD), lo + LOW, hi + HIGH))
 
     # ---------- flying ----------
+    def takeoff(self):
+        if not self.armed(): self.marks = Marks()                                # the marks last from take-off to landing, also over a hold
+        yield from super().takeoff()
+
     def vla(self, text, action):
         if not self.armed(): yield from self.takeoff()
         self.mode = "vla"; self.mission = f"VLA: '{text}'"; self.view.ep["path"] = []; t0 = self.now()
@@ -115,7 +125,7 @@ class VLACommander(Commander):
                 t, p = self.now(), self.local
                 if t - frame >= 1 / FPS - 1e-3:                                  # what the recorder would note down now
                     frame = t; self.view.ep["path"].append((p[0], p[1], self.floor())); log.append([round(t, 2), *(round(float(v), 3) for v in p), self.floor()])
-                    job.s = dict(t=t, pos=[float(v) for v in p], heading=self.heading(), floor=self.floor(), battery=self.battery); truth.append([round(float(v), 3) for v in self.truth[-1][:4]])
+                    now = dict(t=t, pos=[float(v) for v in p], heading=self.heading(), floor=self.floor(), battery=self.battery); now["map"] = self.picture(now); job.s = now; truth.append([round(float(v), 3) for v in self.truth[-1][:4]])
                 if job.error: raise RuntimeError(job.error)
                 if time.time() - job.heard > SILENT_S: raise RuntimeError(f"no answer from the VLA for {SILENT_S:.0f} s")
                 if t - t0 > self.minutes * 60: raise RuntimeError(f"the VLA was not done after {self.minutes:g} simulated minutes")
@@ -149,7 +159,7 @@ class VLACommander(Commander):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("building"); ap.add_argument("--speed", type=float, default=0.8, help="speed limit for the VLA, m/s")
-    ap.add_argument("--minutes", type=float, default=15, help="simulated minutes before a search is called off"); ap.add_argument("--home", action="store_true", help="the VLA also flies 'go home'")
+    ap.add_argument("--minutes", type=float, default=22, help="simulated minutes before a search is called off"); ap.add_argument("--home", action="store_true", help="the VLA also flies 'go home'")
     a = ap.parse_args(); c = VLACommander(a.building, a.speed, a.minutes, a.home)
     try: c.run()
     except KeyboardInterrupt: pass

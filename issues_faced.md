@@ -441,6 +441,47 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 - **Check:** every row was compared with the recordings. 2,447 rows first looked different; all of them are exact ties (two recorded frames equally close in time). No wrong rows, no broken numbers.
 - **Next:** 15,000 training steps on Kaggle (about 9.5 h at 2.25 s per step).
 
+### 53. First real training (pilot, 15,000 steps on Kaggle, 2026-12-23 23:29 to 2026-12-24 about 08:05)
+
+- **Result:** finished without errors, about 2.06 s per step. Loss 1.264 at step 50, 0.533 at 1,000, 0.298 at 5,000, 0.171 at 10,000, about 0.14 at the end. This is the loss on the training data only; it does not show how well the model flies.
+- **Problem on the way:** the training was first started inside the notebook editor (Run All), which can stop when the browser is closed. **Solution:** Save Version, then Save & Run All (Commit). It has to appear as "Version #1 ... Running" under Active Events; the editor session is stopped with the power button.
+- **Model:** `phase4/models/smolvla_pilot_15000/` (1.8 GB, not in git).
+
+### 54. The model needed 1.9 GB on the GPU, the simulator leaves only about 1.4 GB
+
+- **Measured:** 0.15 s per answer on the GPU, 2.9 s on the processor (without the simulator running; too slow, see issue 50).
+- **Cause:** the model was loaded straight onto the GPU in full precision (1.8 GB) and then made smaller, but the program kept the memory.
+- **Solution:** load it in normal memory first, make it smaller, then move it to the GPU, and leave out the part that writes words (not used here). `vla_server.py` now takes about 1.0 GB. The answers are exactly the same (largest difference 0.0 on 12 moments).
+- **In flight:** both ran together for 8 simulated minutes, 0.26 s per answer, about 300 MB left on the card.
+
+### 55. First VLA flight (val_00, floor 0): the same office four times
+
+- **Result (2026-12-24):** stopped by the operator after 450 simulated s. It entered 1 of the 9 rooms (F0-06, four times) and the stairwell, and did not come back by itself. Not passed (rule: 80% of the rooms). It did fly the corridor and go in and out of doors by itself, in a building it had never seen. The safety filter changed its speed in 52% of the steps.
+- **Cause:** the model answers from one moment only, it has no memory. Its only hint was the path on the map picture, and that showed just the last 60 s. It also went back in after 30 s, so it had not learned what the path means either (20 flights).
+- **Offline check on an unseen building (90 moments of val_00):** it flies forward when the expert does (92%), but turned the same way as the expert in only 41% of the look-arounds. That score is unfair: in 150 recorded looks the expert turned left 87 times and right 62 times, depending on the next room, which the VLA cannot see.
+- **Solution:** `map_marks.py` draws on the map picture what the camera has already seen (green, 87 degrees wide, up to 5 m, not through walls) and the whole path since take-off (blue). In a look-around the green grows with the turn. It is added to the recorded videos when the dataset is made, so the 20 flights can be used again. The live pilot uses the same code; a test gave identical pictures.
+- **Also fixed:** `run_demos.py` refuses to record demonstrations while the VLA is the pilot, and refuses validation buildings in the training folder.
+- **Too low over a chair:** the VLA sank to 1.03 m (the expert flies at 1.25 m) and passed 0.22 m beside the middle of a chair whose back is 0.94 m high. The legs of the drone may have touched it; the recording cannot show that. The lowest height the VLA may fly was 0.6 m, now 1.15 m.
+- **Not proven yet:** that the marks help. That needs a new training and the same flight again.
+
+### 56. "turn left", "turn right", "rotate 360"; and the look-arounds turned a random way
+
+- **Wish:** give the drone simple turning commands. **Solution:** the commander understands turn left / right (90 degrees, or the number given), turn around (180) and rotate / spin / look around (360), turns on the spot at 0.8 rad/s, measures the real heading and then holds. Works with both pilots; after a turn the normal search goes on with "resume", a VLA search by saying the sentence again.
+- **Why the commander and not the VLA:** the VLA answers from one moment and has no memory of where a turn began, so it cannot count 90 or 360 degrees. The commander measures it.
+- **Tested:** 22 turn sentences right, 108 other sentences read as before, turns with a pretend drone within 2 degrees. First live turns (val_00, 2026-12-24, flown by the user with the VLA command center): "turn right" measured 89 degrees, "rotate 360" measured 359.
+- **Problem in the live test:** every turn also showed "turn failed: object of type 'int' has no len()". The turn had already started; the crash was in writing the reply, which counted the floors of a search for every command, and a turn has a number there, not a list. My offline test had checked the sentence and the turning, but not the step between them. **Solution:** the reply counts floors only for a search. All 18 kinds of command now run through that step without an error. Confirmed live the same day: "turn right 60" and "turn left 60" measured 59 degrees each, no error.
+- **Command center:** at the user's wish all flying buttons and the mode list are gone, everything is typed. Typing "teleop" still gives keyboard control and shows the keys.
+- **Second recording interrupted twice:** stopped after flight 4 of 20 for the user's own test (12:29). At 13:46 the lid was closed while the battery was low; the laptop slept and lost power. No recording was lost. **Solution:** continued at 18:45 from flight 5 (finished flights are skipped); laptop plugged in, lid open.
+- **Found on the way:** the look-arounds turned left or right **at random** (my own fix in #45, against a drone that only ever turned left). The "depending on the next room" in #55 was wrong. A random side cannot be learned. **Solution:** look-arounds always turn left. Used from the second flight of the second recording on (train_10 to train_19, started 2026-12-24 11:23); the 20 pilot flights and the first new one still have random sides.
+
+### 57. Training data for all five floors
+
+- **Wish (2026-12-24):** the VLA must learn every floor, not only 0 and 1. The recordings so far use floors 0 and 1 because of the position drift seen on higher floors (#48) and the flight time.
+- **Decision:** 30 more flights, 10 each for floors 2, 3 and 4, spread over all 20 buildings (each building one or two of them), queued behind the running recording. `run_demos.py` now takes `train_00:2` for one chosen floor in a building. Expected 19 to 24 real minutes per flight: a floor more costs about 3 minutes (floor 0 took 12.8 on average, floor 1 15.7).
+- **Training waits for them:** the Kaggle hours left this week are enough for one long training only, so it is better to train once, with every floor in it.
+- **VLA flights:** the time limit of a search went from 15 to 22 simulated minutes, because floor 4 has four stairs up and four down. The simulated battery lasts 25, and its own rule flies home in time.
+- **To check after the recording:** position error per flight (gate 0.3 m; flights above it are looked at before they are used), above all on floors 2 to 4.
+
 ## Problems found in the plan itself
 
 | Problem | What we decided |

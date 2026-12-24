@@ -38,7 +38,6 @@ function setBuilding(b) {
   S.building = b; $("building").value = b.name;
   if (fresh) { S.view.cx = (b.footprint[0] + b.footprint[2]) / 2; S.view.cy = (b.footprint[1] + b.footprint[3]) / 2; fitView(); }
   $("tabs").innerHTML = b.levels.map((_, k) => `<button data-f="${k}">${k === 0 ? "Ground" : "Floor " + k}</button>`).join("");
-  $("autoFloor").innerHTML = b.levels.map((_, k) => `<option value="${k}">floor ${k}</option>`).join("");
   document.querySelectorAll("#tabs button").forEach((x) => (x.onclick = () => { S.pickedFloor = +x.dataset.f; $("follow").checked = false; draw(); }));
   draw();
 }
@@ -61,7 +60,7 @@ function onStatus(d) {
   $("sSpeed").textContent = `${d.speed.toFixed(2)} m/s`; $("sBat").textContent = `${d.battery.toFixed(0)}%`;
   const b = $("batBar"); b.style.width = d.battery + "%"; b.style.background = d.battery < 20 ? "var(--bad)" : d.battery < 40 ? "var(--warn)" : "var(--ok)";
   $("simSpeed").textContent = d.sim_speed ? d.sim_speed.toFixed(2) + "x" : "-";
-  $("teleop").classList.toggle("on", d.mode === "teleop");
+  $("keys").style.display = d.mode === "teleop" ? "" : "none";
   showSeen(); showErr(); draw();
 }
 function showSeen() { const m = S.maps[S.floor]; $("sSeen").textContent = m ? `${m.seen_m2} m²` : "-"; }
@@ -165,11 +164,7 @@ function log(e) {
 }
 
 // ---------- controls ----------
-document.querySelectorAll("[data-cmd]").forEach((b) => (b.onclick = () => command(b.dataset.cmd)));
-$("go").onclick = () => { const a = $("auto").value; command(a === "floor" ? `search floor ${$("autoFloor").value}` : a); };
-$("auto").onchange = () => ($("autoFloor").style.display = $("auto").value === "floor" ? "" : "none"); $("auto").onchange();
-$("teleop").onclick = () => command("teleop");
-$("send").onclick = () => { const t = $("cmd").value.trim(); if (t) { command(t); $("cmd").value = ""; } };
+$("send").onclick = () => { const t = $("cmd").value.trim(); if (t) { command(t); $("cmd").value = ""; if (/teleop|manual/i.test(t)) $("cmd").blur(); } };      // teleop: the keys must reach the drone, not the text box
 $("cmd").onkeydown = (e) => { if (e.key === "Enter") $("send").onclick(); };
 $("start").onclick = () => send({ type: "start", building: $("building").value });
 $("stop").onclick = () => { if (confirm("Stop the simulator and all programs?")) send({ type: "stop" }); };
