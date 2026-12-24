@@ -482,6 +482,15 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 - **VLA flights:** the time limit of a search went from 15 to 22 simulated minutes, because floor 4 has four stairs up and four down. The simulated battery lasts 25, and its own rule flies home in time.
 - **To check after the recording:** position error per flight (gate 0.3 m; flights above it are looked at before they are used), above all on floors 2 to 4.
 
+### 58. The laptop froze or died four times in one evening: the USB disk loses its connection
+
+- **Problem (2026-12-24):** sudden stop at 22:28, freeze at 22:43 (switched off with the power button), 49 s standstill at 22:50, sudden stop at 23:13. Each time without an error message at the end of the log. Always during train_18 floor 1, the flight that was up at the time.
+- **First idea, probably wrong:** the 22:28 stop came seconds after the charger was unplugged, so we blamed the battery. But at 23:13 the log does not show the charger coming out, and the battery was full.
+- **Cause (very likely):** the whole Ubuntu system runs from an external USB disk (Samsung T9). The kernel log shows the disk not answering for 39 s at 22:43 and 49 s at 22:50 ("uas_eh_abort_handler", USB reset, "I/O error"). When the disk stays away, everything stops and nothing can be written, not even an error. The same errors appeared on 2026-12-03 and 2026-12-21, only fewer. Pulling the charger may have moved the disk's cable. Not proven for 22:28 and 23:13, because nothing could be logged.
+- **Damage:** 37 finished flights fine, all 59 finished recordings can be read. Two recordings of train_18 floor 1 were cut off and are useless (22:17 and 22:51).
+- **Solution, programs:** `phase4/record_all.sh` holds the whole flight plan, skips finished flights, flies only with the charger in, and stops for good when the kernel log shows a new disk error. `to_lerobot.py` leaves out recordings that were cut off. Both tested with pretend faults.
+- **Solution, hardware (open):** back up, then check the cable and the USB port; if the errors come back, another cable, then switching off the "UAS" mode for this disk.
+
 ## Problems found in the plan itself
 
 | Problem | What we decided |

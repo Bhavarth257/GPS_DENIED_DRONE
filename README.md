@@ -351,6 +351,7 @@ indoor_drone/
 ├── phase4/                               DEMONSTRATIONS AND VLA TRAINING
 │   ├── README.md                         Data format and training plan
 │   ├── run_demos.py                      Flies searches and records them
+│   ├── record_all.sh                     Records the whole flight plan while the charger is in
 │   ├── demo_recorder.py                  Records camera, map, position and actions
 │   ├── to_lerobot.py                     Converts recordings to a LeRobot dataset
 │   ├── phrases.txt                       Sentences the VLA is trained with

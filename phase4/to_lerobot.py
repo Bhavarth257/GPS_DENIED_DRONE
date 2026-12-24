@@ -42,7 +42,9 @@ def floor_of(m):
 
 
 def main(a):
-    eps = sorted(d for d in glob.glob(f"{a.demos}/*/") if os.path.exists(f"{d}/meta.json"))
+    size = lambda f: os.path.getsize(f) if os.path.exists(f) else 0
+    eps = sorted(glob.glob(f"{a.demos}/*/")); cut = [d for d in eps if not (size(f"{d}/meta.json") and size(f"{d}/data.npz"))]; eps = [d for d in eps if d not in cut]
+    for d in cut: print(f"left out, cut off by a crash: {os.path.basename(d[:-1])}")
     metas = [json.load(open(f"{d}/meta.json")) for d in eps]
     keep = [(d, m) for d, m in zip(eps, metas) if not m["outcome"].startswith("failed") and not (a.skip_interrupted and m["outcome"].startswith("interrupted"))]
     span = lambda d: float(np.ptp(np.load(f"{d}/data.npz")["t"]))
