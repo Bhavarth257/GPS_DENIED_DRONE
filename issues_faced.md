@@ -491,6 +491,22 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 - **Solution, programs:** `phase4/record_all.sh` holds the whole flight plan, skips finished flights, flies only with the charger in, and stops for good when the kernel log shows a new disk error. `to_lerobot.py` leaves out recordings that were cut off. Both tested with pretend faults.
 - **Solution, hardware (open):** back up, then check the cable and the USB port; if the errors come back, another cable, then switching off the "UAS" mode for this disk.
 
+### 59. The recorder gave up on a healthy flight: no radio for 15 minutes on floor 4
+
+- **Problem (2026-12-25, 02:26):** the first search of train_05 floor 4 was ended with "search timed out" after 18 minutes. The drone was fine: 9 look-arounds done, position error 0.20 m, no error message.
+- **Cause:** `run_demos.py` thought the drone was dead when it got no status for 900 real seconds. The status comes through the simulated radio, and on the upper floors the drone is out of reach for a long time. Worked out again from the recorded path with `building/comms.py`:
+
+  | Flight | Longest time without radio (real time) |
+  |---|---|
+  | train_05 floor 4 | 917 s: failed |
+  | train_02 floor 4 | 862 s: only just passed |
+  | train_04 floor 3 | 772 s |
+  | train_00 floor 2 | 305 s |
+
+- **Solution:** "still alive" now means: the simulator still sends the true position (this does not go through the radio) and the commander program is still running. Limits: 300 s without a position, 90 minutes for a whole search (was 3 hours).
+- **Test with a pretend command center:** radio silent for longer than the limit: old program fails, new program finishes the flight. Simulator dead and commander dead: both still noticed.
+- **Result:** recording started again at 02:32 with train_05 floor 4; the result of that flight is not known yet.
+
 ## Problems found in the plan itself
 
 | Problem | What we decided |

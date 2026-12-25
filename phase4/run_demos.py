@@ -20,7 +20,7 @@ ORD = ["ground", "first", "second", "third", "fourth"]; NUM = ["zero", "one", "t
 SEARCH = ["search floor {n}", "search the {o} floor", "look for people on floor {w}", "check floor {n} for people",
           "find everyone on the {t} floor", "sweep floor {n}", "search level {n}", "scan the {o} floor for people"]
 HOME = ["go home", "come back and land", "return home", "fly back to the start and land"]
-SEARCH_LIMIT_S, HOME_LIMIT_S, SILENT_S = 3 * 3600, 1800, 900          # real seconds; SILENT_S: no status for this long = the stack is dead (a lost radio link is shorter)
+SEARCH_LIMIT_S, HOME_LIMIT_S, SILENT_S = 5400, 1800, 300              # real seconds; SILENT_S: no position from the simulator for this long = it is dead
 
 
 def phrase(k, rng):
@@ -41,21 +41,22 @@ async def flight(b, k, rng, log, interrupt):
                            stdout=open(f"{OUT}/recorder_{b}_f{k}.log", "w"), stderr=subprocess.STDOUT)
     try:
         async with aiohttp.ClientSession() as s, s.ws_connect("http://localhost:8080/ws", max_msg_size=0) as ws:
-            st = {"status": None, "heard": 0, "events": [], "stack": None}
+            st = {"status": None, "heard": 0, "beat": 0, "events": [], "stack": None}
             async def reader():
                 async for m in ws:
                     if m.type != aiohttp.WSMsgType.TEXT: continue
                     d = json.loads(m.data)
                     if d["type"] == "status": st["status"] = d["data"]; st["heard"] = time.time()
+                    elif d["type"] == "truth": st["beat"] = time.time()          # straight from the simulator; the status comes by radio, silent for 15 min on floor 4 (issue 59)
                     elif d["type"] == "stack": st["stack"] = d["data"]
                     elif d["type"] == "event":
                         st["events"].append(d["data"])
                         if d["data"]["kind"] not in ("look", "command", "operator", "info"): log(f"  [{d['data']['kind']}] {d['data']['text']}")
             reading = asyncio.ensure_future(reader()); send = lambda o: ws.send_str(json.dumps(o)); await asyncio.sleep(2)
             async def wait(cond, limit):
-                t = time.time()
+                t = time.time(); dead = lambda: st["stack"] and st["stack"]["state"] == "running" and not st["stack"]["alive"]["commander"]
                 while not cond():
-                    if time.time() - t > limit or time.time() - max(t, st["heard"]) > SILENT_S: return False
+                    if time.time() - t > limit or time.time() - max(t, st["beat"]) > SILENT_S or dead(): return False
                     await asyncio.sleep(1)
                 return True
             if st["stack"] and st["stack"]["state"] != "stopped":
