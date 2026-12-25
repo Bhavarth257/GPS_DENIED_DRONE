@@ -505,7 +505,43 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 
 - **Solution:** "still alive" now means: the simulator still sends the true position (this does not go through the radio) and the commander program is still running. Limits: 300 s without a position, 90 minutes for a whole search (was 3 hours).
 - **Test with a pretend command center:** radio silent for longer than the limit: old program fails, new program finishes the flight. Simulator dead and commander dead: both still noticed.
-- **Result:** recording started again at 02:32 with train_05 floor 4; the result of that flight is not known yet.
+- **Result:** started again at 02:32; train_05 floor 4 went through on the next try (24.6 min), and the 20 flights up to 10:02 had no failure.
+
+### 60. Dataset for all five floors, made before the recording was finished (2026-12-25)
+
+- **Why early:** the upload had to start before 11:00, so a first version had the 65 flights finished by 10:02; the uploaded one has 67 flights and the first part of one more (train_14 floor 2), stopped at 11:00. Not flown yet: train_14 floor 2, train_16 floor 4, train_18 floor 4.
+- **Checks of the 28 new flights:** picture counts match the rows in every recording; sideways position error at most 0.27 m (limit 0.30 m). The height was wrong for a short time in three flights: train_11 floor 4 (0.7 m for 17 s, floor 3 on the way), train_14 floor 4 (up to 0.65 m for about 10 s at the bottom), train_02 floor 4 (0.36 m for 5 s). Kept, because it is a very small part of the data. Not solved.
+- **Left out:** the two cut-off tries of train_05 floor 4 (issue 59) and the two recordings cut off by the disk (issue 58).
+- **Dataset (uploaded):** 104 episodes, 327,338 frames (9.1 h of flight), 229 different sentences, with map marks, 1.0 GB. Searches per floor 0 to 4: 21, 21, 10, 10, 8. Upper floors have fewer.
+- **Upload:** two uploads of the same file ran at once and blocked each other; then the laptop changed its Wi-Fi and the upload hung without an error. Started again, the Kaggle tool goes on where it stopped. All 14 files on Kaggle have the same size as on the laptop.
+- **Check of the finished dataset:** all rows compared with the recordings and one picture per episode: 0 wrong episodes; no sentence names another floor.
+
+### 61. Second real training: all five floors, with map marks (17,000 steps on Kaggle, 2026-12-25 11:40 to about 21:15)
+
+- **Training:** 2.0 s per step, 8.9 GB GPU memory, no error. Loss 1.31 at step 50, 0.23 at the end. Model: `phase4/models/smolvla_all_17000` (final step), training log beside it.
+- **Check without the simulator** (recorded val_00 flight, floor 0, a building neither model was trained on; one flight only):
+
+  | | Pilot model (20 flights, no marks) | New model (68 flights, marks) |
+  |---|---|---|
+  | Turns the same way as the expert (96 moments) | 52% | 73% |
+  | Mean turn error, next 5 s | 0.375 rad/s | 0.279 rad/s |
+  | Mean forward error, next 5 s | 0.234 m/s | 0.225 m/s |
+  | Flies when the expert flies (55 moments) | 87% | 89% |
+
+- **Still weak:** just carrying on with the present turn has a smaller turn error (0.202 rad/s) than the model.
+- **Live flights the same evening (floor 0), not passed:**
+  - val_00: 0 of 9 rooms in about 200 simulated s, with help from the operator (first model: 1 of 9). It hung for about 45 s in front of a glass wall (the camera sees the room behind it, not the glass; the safety filter held the drone 0.45 m away), flew past the real door of that office, then hovered in front of a plain wall 2 m before the next door.
+  - val_04 (no glass inside on floor 0): 1 of 3 rooms, then it stood still in that office for 40 s and was stopped by the rule for that.
+- **Likely cause:** the expert always knows the way, so the recordings hold almost no mistakes to learn from. In 9.1 h the drone faced an inside glass wall from under 1 m for only 10 s. The offline check looked better because there the expert was flying.
+- **Decision (user, 2026-12-25):** no more work on the VLA. The planned pilot (`phase3/commander.py`) flies the searches.
+
+### 62. Cleaning up the repository (2026-12-25)
+
+- **Why:** the VLA was dropped, and logs, raw position tracks and results of recording flights had piled up (83 MB in 466 files on GitHub, 8.6 GB more on the laptop).
+- **Moved out, not deleted:** everything went to `~/indoor_drone_removed/`, with the same folder names. That is `phase4/` (code, recordings, models), first tests of the simulator, raw tracks and logs, settings that were tried and not used.
+- **Older entries in this file** still name files from `phase4/` and raw logs. The last commit that has them is `2ade14b`: `git show 2ade14b:phase4/README.md`.
+- **Kept:** all scores (.json), pictures, and the five FAST-LIO2 tracks that the offline tests read.
+- **Code:** `commander.py` no longer sends `/drone/setpoint` (only the demo recorder used it); `gcs/server.py` no longer has the `COMMANDER` option.
 
 ## Problems found in the plan itself
 

@@ -27,15 +27,18 @@ phase3/gcs/logs/
 # depth patches of every YOLO box (large): made by person_node.py, used by score_people.py --relocate
 phase3/runs/person/*_boxes.npy
 
-# Expert demonstrations (videos, large): made by phase4/run_demos.py
-phase4/demos/
-# LeRobot dataset made from phase4/demos/ by phase4/to_lerobot.py
-phase4/lerobot/
-# zip + dataset-metadata.json for "kaggle datasets create/version"
-phase4/kaggle_upload/
-# trained models, downloaded from Kaggle
-phase4/models/
-# recordings from before the camera-facing fix (issue 45), not used for training
-phase4/demos_old/
-# recordings of validation buildings, for check_vla.py, never used for training
-phase4/demos_val/
+# Logs and position tracks of the latest simulator run
+phase1/logs/*
+!phase1/logs/.gitkeep
+# Raw position tracks and logs of test flights; the scores (.json) and pictures (.png) are kept
+building/**/*.npy
+building/flights/*.csv
+building/flights/*.log
+building/flights/*_try*
+phase3/runs/own_position/*.csv
+phase3/runs/own_position/*.npz
+phase3/runs/own_position/*.log
+phase3/runs/explore/*.csv
+phase3/runs/explore/*.log
+# Every search from the command center writes its results here: add the ones worth keeping with  git add -f
+phase3/runs/person/*_gcs_[0-9][0-9][0-9][0-9]_*

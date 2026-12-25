@@ -12,12 +12,7 @@ You type "search floor 2". The drone takes off, climbs the stairs, looks into ev
 
 Searching a building with a drone is hard. GPS does not work indoors, radio signals fade behind walls, and a drone 0.61 m wide has to pass through doors 0.9 m wide.
 
-This project builds such a drone in simulation, in two stages:
-
-1. **A classical system** of separate, testable parts for position, mapping, safety and person detection. This works today.
-2. **A vision-language-action (VLA) model** that learns to fly the same searches from camera pictures and plain-language commands. The classical system acts as its teacher. This stage is in progress.
-
-Everything runs on one laptop with a 4 GB graphics card. Only the VLA training runs in the cloud.
+This project builds such a drone in simulation, out of separate parts that can be tested one by one: position, mapping, safety, person detection and flying. Everything runs on one laptop with a 4 GB graphics card.
 
 ## Results so far
 
@@ -149,24 +144,6 @@ flowchart LR
 - **Exploring, manual control and level flight home** pass through the safety filter, which slows the drone near obstacles.
 - **The map** divides each floor into 10 cm cells and is built while flying.
 
-### From demonstrations to the VLA
-
-The classical system is the teacher. Its flights are recorded, and the VLA learns to fly from the same text commands. The dashed part is planned.
-
-```mermaid
-flowchart LR
-    A["Commander flies<br/>a search"] --> B["Record<br/>demo_recorder.py"]
-    B --> C["Convert<br/>to_lerobot.py"]
-    C --> D["Train SmolVLA<br/>on Kaggle"]
-    D -.-> E["VLA flies<br/>the drone"]
-    E -.-> F["Safety filter"]
-    F -.-> G["PX4 autopilot"]
-    classDef now fill:#dcfce7,stroke:#16a34a,color:#111827
-    classDef later fill:#f3f4f6,stroke:#6b7280,color:#111827,stroke-dasharray:5 5
-    class A,B,C,D now
-    class E,F,G later
-```
-
 ### Command center
 
 The operator works from a web page with the live map, camera, people found, drone status and mission log. The drone takes typed commands; after typing `teleop` it is flown with the keyboard.
@@ -190,17 +167,17 @@ A generator creates 55 different five-floor buildings with rooms, furniture, sta
 | 1 | Drone and sensors in the simulator | Done |
 | 2 | Building generator and radio model | Done |
 | 3 | Classical search system and command center | Working; person search passed in 3 of 5 validation buildings |
-| 4 | Record demonstrations and train the VLA | In progress: first model trained on 20 flights. Its first flight in a new building entered 1 of 9 rooms; it is being improved |
-| 5 | Improve the VLA with corrections and richer commands | Planned |
-| 6 | Final evaluation on the unseen test buildings | Planned |
+| 4 | Final evaluation on the unseen test buildings | Planned |
+
+Letting a trained vision-language-action model (SmolVLA) fly the searches was also tried, and stopped. After training on 68 recorded flights it entered 0 of 9 rooms in one new building and 1 of 3 in another. The [engineering log](issues_faced.md) has the details (issues 53 to 61).
 
 ### Known limitations
 
 - **The room-by-room search still uses the building's floor plan.** Exploring without a room plan works on one floor, but not yet across stairs.
 - **Position drift** can still pass the 0.3 m target. In the latest test-building flight it reached 0.39 m on floor 2.
 - **People who are lying down or partly hidden** are sometimes missed.
-- **Repeated take-offs at the entrance** can make the drone swing sideways, probably because the flat front wall gives the LiDAR little to hold on to. Demonstration flights therefore use one take-off each.
-- **Commands are matched by keywords** for now. Understanding free language is the VLA's job.
+- **Repeated take-offs at the entrance** can make the drone swing sideways, probably because the flat front wall gives the LiDAR little to hold on to.
+- **Commands are matched by keywords,** so unusual sentences may not be understood.
 
 ## Getting started
 
@@ -279,9 +256,8 @@ indoor_drone/
 │   ├── check_exit.py                     Final check of phase 1
 │   ├── x500/                             Drone model
 │   │   ├── build_x500.py                 Builds the model from PX4's own files
-│   │   ├── x500.usd                      The finished 3D model
-│   │   └── 10050_isaac_x500              Older copy of the PX4 settings
-│   └── logs/                             Logs and photos of the first flights
+│   │   └── x500.usd                      The finished 3D model
+│   └── logs/                             Logs of the latest run (not in the repository)
 │
 ├── building/                             BUILDINGS AND RADIO
 │   ├── dataset.yaml                      The 55 buildings and how they are split
@@ -342,51 +318,27 @@ indoor_drone/
 │   ├── try_lio_settings.sh               Tries other FAST-LIO2 settings
 │   ├── compare_lio.py                    Compares old and new settings
 │   ├── fastlio_imu_true.yaml             Settings tried: realistic sensor noise
-│   ├── exp_A_log.yaml                    Settings tried: coarse map
-│   ├── exp_B_fine.yaml                   Settings tried: fine map
-│   ├── exp/                              Results of those two tests
-│   ├── runs/                             Results of flights and tests
-│   └── *.log                             Recording logs
-│
-├── phase4/                               DEMONSTRATIONS AND VLA TRAINING
-│   ├── README.md                         Data format and training plan
-│   ├── run_demos.py                      Flies searches and records them
-│   ├── record_all.sh                     Records the whole flight plan while the charger is in
-│   ├── demo_recorder.py                  Records camera, map, position and actions
-│   ├── to_lerobot.py                     Converts recordings to a LeRobot dataset
-│   ├── phrases.txt                       Sentences the VLA is trained with
-│   ├── phrases.py                        Checks that list
-│   ├── make_kaggle_notebook.py           Writes the training notebook
-│   ├── kaggle_train_smolvla.ipynb        Trains SmolVLA on Kaggle
-│   ├── map_marks.py                      Draws seen floor and path on the map picture
-│   ├── vla_server.py                     Runs the trained model
-│   ├── vla_commander.py                  Lets the model fly the drone
-│   └── check_vla.py                      Compares the model with the expert
+│   └── runs/                             Results of flights and tests
 │
 ├── sim_patches/                          CHANGES TO THIRD-PARTY SOFTWARE
 │   ├── README.md                         Versions and how to apply the changes
 │   ├── pegasus_configs.diff              Points Pegasus at this project's PX4
 │   └── 10050_isaac_x500                  PX4 settings for this drone
 │
-├── ws/src/                               ROS 2 WORKSPACE
-│   └── livox_ros_driver2/                Message types FAST-LIO2 needs to build
-│
-├── isaac_test/                           First load test of the simulator
-│
-└── learn_isaac/                          RViz layout from learning the simulator
+└── ws/src/                               ROS 2 WORKSPACE
+    └── livox_ros_driver2/                Message types FAST-LIO2 needs to build
 ```
 
-Some folders are not in the repository because they are large, generated or third-party: the simulator and autopilot (`sim/`), FAST-LIO2 (`ws/src/FAST_LIO/`), the YOLO weights (`phase3/models/`), the 3D building and people models, sensor recordings (`phase3/bags/`) and recorded demonstrations (`phase4/demos/`). [Setup](#setup) explains how to get what you need for a search.
+Some folders are not in the repository because they are large, generated or third-party: the simulator and autopilot (`sim/`), FAST-LIO2 (`ws/src/FAST_LIO/`), the YOLO weights (`phase3/models/`), the 3D building and people models, and sensor recordings (`phase3/bags/`). [Setup](#setup) explains how to get what you need for a search.
 
 ## Further reading
 
 - [Engineering log](issues_faced.md): the problems met so far, how each was investigated, and what fixed it
 - [Command reference](docs/commands.md): how to run each part on its own
-- [Demonstrations and VLA training](phase4/README.md): data format and training plan
 
 ## Built with
 
-[Isaac Sim](https://developer.nvidia.com/isaac/sim) · [Pegasus Simulator](https://github.com/PegasusSimulator/PegasusSimulator) · [PX4](https://px4.io) · [ROS 2](https://docs.ros.org/en/humble/) · [FAST-LIO2](https://github.com/hku-mars/FAST_LIO) · [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) · [LeRobot and SmolVLA](https://huggingface.co/docs/lerobot/smolvla)
+[Isaac Sim](https://developer.nvidia.com/isaac/sim) · [Pegasus Simulator](https://github.com/PegasusSimulator/PegasusSimulator) · [PX4](https://px4.io) · [ROS 2](https://docs.ros.org/en/humble/) · [FAST-LIO2](https://github.com/hku-mars/FAST_LIO) · [Ultralytics YOLO](https://github.com/ultralytics/ultralytics)
 
 ## Author
 

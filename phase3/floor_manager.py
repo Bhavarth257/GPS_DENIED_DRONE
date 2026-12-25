@@ -16,7 +16,7 @@ Drift: FAST-LIO2's height can drift by 0.6 m or more over a climb and does not a
       LIO drift moves the ground SMOOTHLY while the rangefinder stays steady. Smooth moves are followed, jumps are not.
 Nothing here knows the building plan: only LIO, the rangefinder and time.
 
-Offline test:  python3 floor_manager.py val_04 runs/val_04_B_lio.csv    -> runs/val_04_B_fm_lio.csv, scored by eval_lio.py
+Offline test:  python3 floor_manager.py val_04 runs/val_04_lio.csv    -> runs/val_04_fm_lio.csv, scored by eval_lio.py
 """
 import numpy as np
 

@@ -1,8 +1,0 @@
-[INFO] [1797594760.026096169] [rosbag2_storage]: Opened database '/home/bhavarth/indoor_drone/phase3/bags/val_01/val_01_0.db3' for READ_ONLY.
-floors found: 5; floor visits in order: [-1, 0, 1, 2, 3, 4, 3, 2, 1, 0]
-  floor 0: level -0.27 m, tilt removed +0.04 / +0.24 deg (x / y), 1167 readings
-  floor 1: level +3.00 m, tilt removed +0.68 / -0.01 deg (x / y), 1468 readings
-  floor 2: level +6.24 m, tilt removed +1.22 / +0.16 deg (x / y), 1327 readings
-  floor 3: level +9.50 m, tilt removed +1.69 / -0.06 deg (x / y), 1305 readings
-  floor 4: level +12.73 m, tilt removed +2.37 / -1.39 deg (x / y), 925 readings
-corrected path: runs/val_01_fm_lio.csv

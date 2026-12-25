@@ -34,7 +34,7 @@ class Stack:
                     fm=["python3", "-W", "ignore", "-u", "floor_manager_node.py"], px4=["python3", "-W", "ignore", "-u", "to_px4.py", w],
                     people=["python3", "-W", "ignore", "-u", "person_node.py", w, "--out", f"runs/person/{b}_gcs_{time.strftime('%m%d_%H%M')}.json"],
                     radio=["python3", "-W", "ignore", "-u", "../building/link_model.py", w],
-                    commander=["python3", "-W", "ignore", "-u", os.environ.get("COMMANDER", "commander.py"), w])       # COMMANDER=../phase4/vla_commander.py: the VLA flies the searches
+                    commander=["python3", "-W", "ignore", "-u", "commander.py", w])
 
     def run(self, name, argv, cwd=P3):
         self.p[name] = subprocess.Popen(argv, cwd=cwd, stdout=open(f"{self.logs}/{name}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)

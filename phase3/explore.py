@@ -1,5 +1,4 @@
 """Frontier exploration on one floor: fly to the nearest place where known free space meets unknown space, look, repeat.
-This is the "classical stack" of the plan: the baseline the VLA must beat (method A), and the expert that flies the training buildings.
 
    Explorer(mapper, floor, area).plan(pos) -> list of (x, y) waypoints to the next frontier, or None when nothing is left
      area: (x0, y0, x1, y1) where to search (the operator's geofence on the GCS); frontiers outside it are ignored.

@@ -1,4 +1,4 @@
-"""Safety filter: sits between whoever flies the drone (later the VLA) and PX4. It changes a velocity command only as much as needed,
+"""Safety filter: sits between whoever flies the drone and PX4. It changes a velocity command only as much as needed,
 so that the drone never comes closer to anything than the minimum gap.   safe_velocity(v, obstacles) -> (safe v, what it did)
 
 The rule, for every obstacle point i near the drone (n_i = direction from the drone to it, d_i = distance):
@@ -14,7 +14,7 @@ The rule, for every obstacle point i near the drone (n_i = direction from the dr
 
 Obstacles come from the live LiDAR scan, not from the 10 cm map: in a 0.90 m door there are only 7.7 cm beside the propellers,
 finer than a map cell. Only points in the height band the drone's body sweeps count (floor and ceiling are not walls).
-The VLA never sees this filter; every change it makes is logged and becomes a metric (plan: "interventions").
+Every change it makes is logged.
 
 Offline check, no simulator (a minute):  python3 safety_filter.py val_04
   A simulated drone in the real building geometry, flown by a deliberately bad pilot:
