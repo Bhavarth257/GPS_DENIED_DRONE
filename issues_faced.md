@@ -542,6 +542,44 @@ Every problem we hit, how we looked into it, and how we solved it. Newest phase 
 - **Older entries in this file** still name files from `phase4/` and raw logs. The last commit that has them is `2ade14b`: `git show 2ade14b:phase4/README.md`.
 - **Kept:** all scores (.json), pictures, and the five FAST-LIO2 tracks that the offline tests read.
 - **Code:** `commander.py` no longer sends `/drone/setpoint` (only the demo recorder used it); `gcs/server.py` no longer has the `COMMANDER` option.
+- **Changed on 2026-12-26:** the VLA code is back in `phase4/`, with both code links above: it should stay part of the repository. Checked: all programs load; not flown again. The planned pilot still flies the drone. Recordings and models (8.3 GB) stay in `~/indoor_drone_removed/phase4/`.
+
+### 63. The person finder used twice the processor time it needed (2026-12-26)
+
+- **Problem:** YOLO alone kept about 5 processor cores busy at 12.5 pictures a second, more than FAST-LIO2, the floor manager and the map together (1.5 cores, measured on the replayed val_00 flight).
+- **Cause:** between two pictures its 8 threads did not sleep. They kept checking for new work ("spinning"), which counts as full load.
+- **Solution (`person_finder.py`):** `OMP_WAIT_POLICY=PASSIVE` and `GOMP_SPINCOUNT=0`, set before torch loads, so the threads sleep while they wait.
+- **Result:** 5.3 -> 2.2 cores, 41 -> 45 ms a picture, the same people found in the test picture.
+
+### 64. First full flight after the clean-up, recorded for a video (val_01, "search floor 4", 2026-12-26)
+
+- **Why:** the cleaned-up code (#62) and the new YOLO setting (#63) had not flown yet, and a video of a whole search was needed.
+- **Result: PASS.** Take-off, four floors up the stairs, floor 4 searched, home and landed with 55% battery. The gap to walls and doors was not measured in this flight. All 5 people of floor 4 found, median error 0.18 m, worst 0.32 m. Own position worst 0.25 m on floor 4 (gate 0.3 m).
+- **Still open:** one sitting person (P1) was counted twice, 1.1 m apart: first seen from 8.7 m through a doorway, then from inside the room.
+- **Still open:** the warning "own position is 0.50 m wrong" came once during the landing, as in #45. Not looked at yet.
+- **How the video was made:** the flight's data was recorded (camera, YOLO pictures, map, reports, true path), then the same path was drawn again in Isaac Sim in high quality. No screen recording, so nothing private can be in it. Files are in `~/linkedin_post/video/`, outside this repository.
+
+### 65. The command center counted one person two or three times (2026-12-26)
+
+- **Problem:** val_02, ground floor: the sitting person was reported as persons 1, 2 and 3, all within 1.1 m. In val_01 (#64) one person was also counted twice, 1.1 m apart.
+- **Cause 1:** the drone does merge two reports that turn out to be one person, but the merged person could get the newer number and was then reported again as someone new. The command center was never told that a number had disappeared.
+- **Solution 1:** the first number is kept (`person_finder.py`), the drone sends "number X is the same person as Y" (`person_node.py`), and the command center removes X (`gcs/server.py`, `app.js`).
+- **Cause 2:** the first sighting from 8-9 m away can be more than 1 m off, so the merge distance was a little too small.
+- **Solution 2:** `GATE` 1.0 -> 1.2 m, `MERGE` 0.8 -> 1.0 m. Real people on one floor stand at least 1.42 m apart in all 55 buildings, so nobody is joined with someone else.
+- **Result on 7 saved flights (`score_people.py --retrack`):** 28 people found as before, false reports 7 -> 3, median error 0.20 m as before. The worst error went from 0.80 to 1.14 m (one person whose two reports are now one).
+
+### 66. The drone touched a sitting person on floor 3 and never came home (val_02, 2026-12-26)
+
+- **What was flown:** take off, "search ground floor", then "search floor 3", with a radio relay on floor 1. Recorded for the video.
+- **Ground floor: good.** All 3 people found, back at the start mark after 6 minutes, own position error 0.02-0.08 m.
+- **Floor 3: FAILED.** All 4 people were found (0.24-0.46 m off), but at 821 s, in room F3-05, the drone touched the sitting person P3 at the table. It tumbled and never came home.
+- **Cause 1:** its own position was 0.28 m wrong. The error came during the stairs (0.24-0.31 m from then on), and loop closure and the wall heading did not remove it.
+- **Cause 2:** the path planner does not know where people are, and the planned room search does not go through the safety filter, so nothing stopped it from flying that close.
+- **Cause 3:** after the tumble FAST-LIO2 lost its position completely (thousands of metres wrong), and the commander kept trying "going home" with impossible path lengths. It does not notice that the position is lost.
+- **Also seen:** the mission script carried on after the error and pressed "Land" on floor 3, and the simulator was not stopped afterwards.
+- **Also seen:** 3 extra reports of people already counted before the contact, 1.2-1.7 m off, so just outside the new merge distance (#65).
+- **Ideas for a fix, not started:** use the LiDAR distance (the safety filter) during the room search too, keep more distance from found people, make the error after the stairs smaller, and stop safely when the position is clearly lost.
+- **Result: open.**
 
 ## Problems found in the plan itself
 

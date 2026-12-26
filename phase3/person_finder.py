@@ -7,6 +7,9 @@ Three steps for every picture:
   3. Tracker: the same person is seen in many pictures. Sightings closer than GATE on the same floor are one person;
      the position is the median of the sightings, and a person counts as found after CONFIRM sightings.
 The camera is a RealSense D455 class: 640x360, 87 deg wide, depth up to 10 m (see phase1/sensors.py)."""
+import os
+# YOLO's processor threads sleep between pictures instead of spinning: 2.3 cores instead of 5.3 at 12.5 pictures/s, 45 ms instead of 41 ms a picture (issues_faced.md #63).
+os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE"); os.environ.setdefault("GOMP_SPINCOUNT", "0")      # read when torch loads, so set them before that
 import numpy as np
 
 W, H, FX = 640, 360, 640 / 2 / np.tan(np.radians(87.0 / 2))
@@ -71,13 +74,13 @@ def locate(box, depth, pos, rot, level):
 
 
 class Tracker:
-    GATE = 1.0          # m: a sighting this close to a person already found is the same person
+    GATE = 1.2          # m: a sighting this close to a person already found is the same person
     CONFIRM = 3         # sightings before a person counts as found
     SURE = 0.5          # ...and at least one of them must be this sure
-    MERGE = 0.8         # m: two found people this close on one floor are one person seen twice
+    MERGE = 1.0         # m: two found people this close on one floor are one person seen twice (7 saved flights: 28 found as before, false reports 7 -> 3)
 
     def __init__(self):
-        self.people, self.next_id = [], 0
+        self.people, self.next_id, self.gone = [], 0, []      # gone: (number that disappeared, number it became), for the ground station
 
     def add(self, floor, xy, conf, t):
         best, bd = None, self.GATE
@@ -96,6 +99,7 @@ class Tracker:
             if q is p or q["floor"] != p["floor"]: continue
             if np.linalg.norm(self.position(q) - self.position(p)) < self.MERGE:
                 for k in ("xy", "conf", "t"): p[k] += q[k]
+                keep, old = min(p["id"], q["id"]), max(p["id"], q["id"]); p["id"] = keep; self.gone.append((old, keep))      # the first number stays: the operator knows it
                 self.people.remove(q); return
 
     @staticmethod

@@ -128,6 +128,9 @@ class PersonNode:
                 if true is not None:
                     rt, _ = PF.locate(b, depth, *true, self.levels[floor])
                     if rt: self.true.add(floor, rt["xy"], b[4], t); entry["true"] = [round(float(v), 3) for v in rt["xy"]]
+                while self.own.gone:                                    # two reports turned out to be one person: tell the ground station to drop the newer number
+                    old, keep = self.own.gone.pop(0)
+                    if self.reported.pop(old, None) is not None: self.report_pub.publish(String(data=json.dumps(dict(id=old, gone=True, same_as=keep, t=round(t, 1)))))
                 if self.own.found(p) and p["id"] not in self.reported: self.report(p, view)
                 elif p["id"] in self.reported and len(p["xy"]) >= self.reported[p["id"]] + 10: self.report(p)    # a better position after 10 more sightings
                 if self.out and self.own.found(p) and p["id"] not in self.saved:       # one picture of each person found, for the operator

@@ -13,6 +13,7 @@ Sends (all JSON in std_msgs/String, through the radio to the ground station):
    /drone/status     5 a second: mode, position in the building frame, floor, height, battery ...
    /drone/event      what happened: take-off, rooms searched, floor explored, replies to commands, warnings
    /drone/map_delta  the map of a floor as a small picture, every 2 simulated seconds
+   /drone/setpoint   what was asked of PX4 (target, velocity, heading) and where we are, 20 a simulated second: for phase4/demo_recorder.py
 The drone faces the way it flies (turns on the spot first), so the front camera sees where it goes.
 Every horizontal move goes through the safety filter, except the tour, which keeps its tested pilot (door centring, 0.45 m planned clearance).
 The simulator's true position is read only for the clock (one target per simulated step) and to warn when our position is wrong."""
@@ -88,7 +89,7 @@ class Commander:
         n.create_subscription(Float32, "/drone/floor_height", lambda m: self.S.__setitem__("level", m.data), 5)
         n.create_subscription(String, "/drone/command", lambda m: self.cmds.append(m.data), 20)
         n.create_subscription(String, "/drone/teleop", self.on_teleop, 20)
-        self.pub = {k: n.create_publisher(String, f"/drone/{k}", 20) for k in ("status", "event", "map_delta")}
+        self.pub = {k: n.create_publisher(String, f"/drone/{k}", 20) for k in ("status", "event", "map_delta", "setpoint")}
         self.spin = threading.Thread(target=self.ros_spin, daemon=True); self.spin.start()
         threading.Thread(target=self.listen, daemon=True).start()
         self.mav = mavutil.mavlink_connection("udpin:0.0.0.0:14540"); self.mav.wait_heartbeat(timeout=120)
@@ -193,6 +194,9 @@ class Commander:
         if yaw is not None: e = (yaw - self.yaw + math.pi) % (2 * math.pi) - math.pi; self.yaw += max(-.035, min(.035, e))
         self.mav.mav.set_position_target_local_ned_send(0, self.mav.target_system, self.mav.target_component, M.MAV_FRAME_LOCAL_NED, 0b100000000000,
             p[1], p[0], -p[2], v[1], v[0], -v[2], acc[1], acc[0], -acc[2], math.pi / 2 - self.yaw, 0)
+        if self.local is not None and self.now() - getattr(self, "_sp_t", -1) >= 0.05:      # what we asked PX4 for, 20 times per simulated second (phase4/demo_recorder.py)
+            self._sp_t = self.now(); self.pub["setpoint"].publish(String(data=json.dumps(dict(t=round(self.now(), 3), p=[round(float(x), 3) for x in p], v=[round(float(x), 3) for x in v],
+                yaw=round(self.yaw, 4), pos=[round(float(x), 3) for x in self.local], heading=round(self.heading(), 4), floor=self.floor(), mode=self.mode, battery=round(self.battery, 1)))))
 
     def cmd(self, c, *p): self.mav.mav.command_long_send(self.mav.target_system, self.mav.target_component, c, 0, *(list(p) + [0] * (7 - len(p))))
 

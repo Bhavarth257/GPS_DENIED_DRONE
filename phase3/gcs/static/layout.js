@@ -5,9 +5,9 @@
 (() => {
   const DEFAULT = {
     map:     { x: 0,    y: 0,    w: 60,   h: 72 },
-    camera:  { x: 60.5, y: 0,    w: 39.5, h: 35 },
-    control: { x: 60.5, y: 36,   w: 39.5, h: 25 },
-    people:  { x: 60.5, y: 62,   w: 39.5, h: 38 },
+    camera:  { x: 60.5, y: 0,    w: 39.5, h: 39 },
+    control: { x: 60.5, y: 40,   w: 39.5, h: 23 },
+    people:  { x: 60.5, y: 64,   w: 39.5, h: 36 },
     status:  { x: 0,    y: 73,   w: 30,   h: 27 },
     log:     { x: 30.5, y: 73,   w: 29.5, h: 27 },
   };

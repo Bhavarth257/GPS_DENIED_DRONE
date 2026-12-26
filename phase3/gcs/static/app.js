@@ -25,7 +25,7 @@ function onMessage(m) {
     case "status": onStatus(d); break;
     case "link": S.link = d; showLink(); break;
     case "map": S.maps[d.floor] = d; const im = new Image(); im.onload = () => { S.imgs[d.floor] = im; draw(); }; im.src = "data:image/png;base64," + d.png; showSeen(); break;
-    case "person": S.people[d.id] = d; showPeople(); draw(); break;
+    case "person": if (d.gone) delete S.people[d.id]; else S.people[d.id] = d; showPeople(); draw(); break;
     case "event": log(d); if (d.kind === "person") showPeople(); break;
     case "truth": S.truth = d; showErr(); break;
     case "stack": showStack(d); break;
@@ -38,6 +38,8 @@ function setBuilding(b) {
   S.building = b; $("building").value = b.name;
   if (fresh) { S.view.cx = (b.footprint[0] + b.footprint[2]) / 2; S.view.cy = (b.footprint[1] + b.footprint[3]) / 2; fitView(); }
   $("tabs").innerHTML = b.levels.map((_, k) => `<button data-f="${k}">${k === 0 ? "Ground" : "Floor " + k}</button>`).join("");
+  $("searchFloors").innerHTML = b.levels.map((_, k) => `<button data-f="${k}">${k === 0 ? "Ground" : k}</button>`).join("");
+  document.querySelectorAll("#searchFloors button").forEach((x) => (x.onclick = () => command(`search floor ${x.dataset.f}`))); showButtons();
   document.querySelectorAll("#tabs button").forEach((x) => (x.onclick = () => { S.pickedFloor = +x.dataset.f; $("follow").checked = false; draw(); }));
   draw();
 }
@@ -45,6 +47,14 @@ const shownFloor = () => (S.pickedFloor !== null ? S.pickedFloor : S.floor);
 
 function fitView() {
   const c = $("map"), f = S.building.footprint; S.view.scale = Math.min(c.clientWidth / (f[2] - f[0] + 10), c.clientHeight / (f[3] - f[1] + 8));
+}
+
+// ---------- buttons: the same text commands as typing them ----------
+// Only what makes sense now can be pressed: take off on the ground, land in the air. The floor being searched is green.
+function showButtons() {
+  const up = S.stack && S.stack.state === "running" && S.status, flying = up && S.status.armed, m = up && /searching floors? ([\d and]+)/.exec(S.status.mission || ""), now = m ? m[1].match(/\d+/g) : [];
+  $("takeoff").disabled = !up || flying; $("land").disabled = !flying;
+  document.querySelectorAll("#searchFloors button").forEach((x) => { x.disabled = !up; x.classList.toggle("on", now.includes(x.dataset.f)); });
 }
 
 // ---------- status from the drone ----------
@@ -61,7 +71,7 @@ function onStatus(d) {
   const b = $("batBar"); b.style.width = d.battery + "%"; b.style.background = d.battery < 20 ? "var(--bad)" : d.battery < 40 ? "var(--warn)" : "var(--ok)";
   $("simSpeed").textContent = d.sim_speed ? d.sim_speed.toFixed(2) + "x" : "-";
   $("keys").style.display = d.mode === "teleop" ? "" : "none";
-  showSeen(); showErr(); draw();
+  showSeen(); showErr(); showButtons(); draw();
 }
 function showSeen() { const m = S.maps[S.floor]; $("sSeen").textContent = m ? `${m.seen_m2} m²` : "-"; }
 function showErr() {
@@ -77,7 +87,7 @@ function showLink() {
 function showStack(d) {
   S.stack = d; const names = { sim: "simulator", lio: "FAST-LIO2", fm: "floor mgr", px4: "to PX4", people: "people", radio: "radio", commander: "commander" };
   $("dots").innerHTML = Object.entries(d.alive).map(([k, on]) => `<span><span class="dot ${on ? "on" : ""}"></span>${names[k]}</span>`).join("") + `<span>· ${d.state}</span>`;
-  $("start").disabled = d.state !== "stopped"; $("stop").disabled = d.state === "stopped"; $("building").disabled = d.state !== "stopped";
+  $("start").disabled = d.state !== "stopped"; $("stop").disabled = d.state === "stopped"; $("building").disabled = d.state !== "stopped"; showButtons();
 }
 
 // ---------- camera ----------
@@ -166,6 +176,7 @@ function log(e) {
 // ---------- controls ----------
 $("send").onclick = () => { const t = $("cmd").value.trim(); if (t) { command(t); $("cmd").value = ""; if (/teleop|manual/i.test(t)) $("cmd").blur(); } };      // teleop: the keys must reach the drone, not the text box
 $("cmd").onkeydown = (e) => { if (e.key === "Enter") $("send").onclick(); };
+$("takeoff").onclick = () => command("take off"); $("land").onclick = () => command("land");
 $("start").onclick = () => send({ type: "start", building: $("building").value });
 $("stop").onclick = () => { if (confirm("Stop the simulator and all programs?")) send({ type: "stop" }); };
 $("building").onchange = () => send({ type: "building", building: $("building").value });

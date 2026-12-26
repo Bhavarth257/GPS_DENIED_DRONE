@@ -146,7 +146,7 @@ flowchart LR
 
 ### Command center
 
-The operator works from a web page with the live map, camera, people found, drone status and mission log. The drone takes typed commands; after typing `teleop` it is flown with the keyboard.
+The operator works from a web page with the live map, camera, people found, drone status and mission log. Buttons take off, land and search a floor, and every command can also be typed; after typing `teleop` it is flown with the keyboard.
 
 ![Command center during a live search](docs/images/command_center.png)
 
@@ -169,7 +169,7 @@ A generator creates 55 different five-floor buildings with rooms, furniture, sta
 | 3 | Classical search system and command center | Working; person search passed in 3 of 5 validation buildings |
 | 4 | Final evaluation on the unseen test buildings | Planned |
 
-Letting a trained vision-language-action model (SmolVLA) fly the searches was also tried, and stopped. After training on 68 recorded flights it entered 0 of 9 rooms in one new building and 1 of 3 in another. The [engineering log](issues_faced.md) has the details (issues 53 to 61).
+Letting a trained vision-language-action model (SmolVLA) fly the searches was also tried, and stopped. After training on 68 recorded flights it entered 0 of 9 rooms in one new building and 1 of 3 in another. The [engineering log](issues_faced.md) has the details (issues 53 to 61), and the code is kept in [phase4/](phase4/README.md).
 
 ### Known limitations
 
@@ -215,7 +215,7 @@ source /opt/ros/humble/setup.bash && source ../ws/install/setup.bash
 python3 gcs/server.py
 ```
 
-Open http://localhost:8080, choose a building and press **Start stack**. When the log says "Commander ready", type a command:
+Open http://localhost:8080, choose a building and press **Start stack**. When the log says "Commander ready", press **Take off**, **Land** or a **Search floor** button, or type a command:
 
 | Command | What the drone does |
 |---|---|
@@ -320,6 +320,21 @@ indoor_drone/
 │   ├── fastlio_imu_true.yaml             Settings tried: realistic sensor noise
 │   └── runs/                             Results of flights and tests
 │
+├── phase4/                               VLA EXPERIMENT (tried and stopped, code kept)
+│   ├── README.md                         Data format and training plan
+│   ├── run_demos.py                      Flies searches and records them
+│   ├── record_all.sh                     Records the whole flight plan while the charger is in
+│   ├── demo_recorder.py                  Records camera, map, position and actions
+│   ├── to_lerobot.py                     Converts recordings to a LeRobot dataset
+│   ├── phrases.txt                       Sentences the VLA is trained with
+│   ├── phrases.py                        Checks that list
+│   ├── make_kaggle_notebook.py           Writes the training notebook
+│   ├── kaggle_train_smolvla.ipynb        Trains SmolVLA on Kaggle
+│   ├── map_marks.py                      Draws seen floor and path on the map picture
+│   ├── vla_server.py                     Runs the trained model
+│   ├── vla_commander.py                  Lets the model fly the drone
+│   └── check_vla.py                      Compares the model with the expert
+│
 ├── sim_patches/                          CHANGES TO THIRD-PARTY SOFTWARE
 │   ├── README.md                         Versions and how to apply the changes
 │   ├── pegasus_configs.diff              Points Pegasus at this project's PX4
@@ -329,16 +344,17 @@ indoor_drone/
     └── livox_ros_driver2/                Message types FAST-LIO2 needs to build
 ```
 
-Some folders are not in the repository because they are large, generated or third-party: the simulator and autopilot (`sim/`), FAST-LIO2 (`ws/src/FAST_LIO/`), the YOLO weights (`phase3/models/`), the 3D building and people models, and sensor recordings (`phase3/bags/`). [Setup](#setup) explains how to get what you need for a search.
+Some folders are not in the repository because they are large, generated or third-party: the simulator and autopilot (`sim/`), FAST-LIO2 (`ws/src/FAST_LIO/`), the YOLO weights (`phase3/models/`), the 3D building and people models, sensor recordings (`phase3/bags/`), and the VLA's recorded flights and trained models. [Setup](#setup) explains how to get what you need for a search.
 
 ## Further reading
 
 - [Engineering log](issues_faced.md): the problems met so far, how each was investigated, and what fixed it
 - [Command reference](docs/commands.md): how to run each part on its own
+- [The VLA experiment](phase4/README.md): data format and training plan
 
 ## Built with
 
-[Isaac Sim](https://developer.nvidia.com/isaac/sim) · [Pegasus Simulator](https://github.com/PegasusSimulator/PegasusSimulator) · [PX4](https://px4.io) · [ROS 2](https://docs.ros.org/en/humble/) · [FAST-LIO2](https://github.com/hku-mars/FAST_LIO) · [Ultralytics YOLO](https://github.com/ultralytics/ultralytics)
+[Isaac Sim](https://developer.nvidia.com/isaac/sim) · [Pegasus Simulator](https://github.com/PegasusSimulator/PegasusSimulator) · [PX4](https://px4.io) · [ROS 2](https://docs.ros.org/en/humble/) · [FAST-LIO2](https://github.com/hku-mars/FAST_LIO) · [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) · [LeRobot and SmolVLA](https://huggingface.co/docs/lerobot/smolvla)
 
 ## Author
 

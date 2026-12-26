@@ -1,0 +1,23 @@
+# Sentences the VLA is trained with. Add your own: one per line, under [search] or [home].
+# {floor} is filled in by itself: "floor 1", "the first floor", "level 1" ...
+# After adding, check them with:  python3 phrases.py
+
+[search]
+search {floor}
+look for people on {floor}
+check {floor} for people
+find everyone on {floor}
+sweep {floor}
+scan {floor} for people
+is anybody hurt on {floor}?
+is there anyone on {floor}?
+please check if anyone is on {floor}
+go to {floor} and look for survivors
+can you see any person on {floor}?
+
+[home]
+go home
+return home
+come back and land
+fly back to the start and land
+come back to me

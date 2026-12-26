@@ -34,7 +34,7 @@ class Stack:
                     fm=["python3", "-W", "ignore", "-u", "floor_manager_node.py"], px4=["python3", "-W", "ignore", "-u", "to_px4.py", w],
                     people=["python3", "-W", "ignore", "-u", "person_node.py", w, "--out", f"runs/person/{b}_gcs_{time.strftime('%m%d_%H%M')}.json"],
                     radio=["python3", "-W", "ignore", "-u", "../building/link_model.py", w],
-                    commander=["python3", "-W", "ignore", "-u", "commander.py", w])
+                    commander=["python3", "-W", "ignore", "-u", os.environ.get("COMMANDER", "commander.py"), w])       # COMMANDER=../phase4/vla_commander.py: the VLA flies the searches
 
     def run(self, name, argv, cwd=P3):
         self.p[name] = subprocess.Popen(argv, cwd=cwd, stdout=open(f"{self.logs}/{name}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
@@ -110,6 +110,7 @@ class Ground:
     def got(self, kind, data):
         d = json.loads(data)
         if kind == "map": self.maps[d["floor"]] = d
+        elif kind == "person" and d.get("gone"): self.people.pop(d["id"], None)            # the same person as an earlier number
         elif kind == "person": self.people[d["id"]] = {**self.people.get(d["id"], {}), **d}; d = self.people[d["id"]]
         elif kind == "event": self.events.append(d)
         else: self.last[kind] = d
